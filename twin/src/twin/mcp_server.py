@@ -54,7 +54,7 @@ def build_mcp(topology: Topology, keyring: KeyRing, sim: Simulation, book: Actio
     mcp = MCPServer(
         "twin",
         title="Twin: simulated city",
-        instructions="Simulated city for TSYP14 Triplet 04. Send 'Authorization: Bearer <your key>'. "
+        instructions="Simulated city for TSYP14 Triplet D (Trinity's Twin layer). Send 'Authorization: Bearer <your key>'. "
                      "Call get_capabilities first.",
         version=__version__,
     )

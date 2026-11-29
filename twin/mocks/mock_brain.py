@@ -1,9 +1,9 @@
-"""Mock City Brain: a thin, scripted stand-in made by the Twin team (rule R1). It is NOT CIVIS's Brain.
+"""Mock City Brain: a thin, scripted stand-in made by the Twin team (rule R1). It is NOT the real City Brain.
 
 It follows one fixed script, with no AI and no real decision-making:
   1. (watch) read a traffic sensor on the Twin every fraction of a second;
   2. (trigger) if the congestion index is at or above the threshold (default 80 %) on N ticks in a row (default 2),
-     that is "a jam". The 80 % and the two ticks are the Brain team's S01 numbers, copied so the story matches theirs;
+     that is "a jam". The 80 % and the two ticks are the numbers of the Phase 1 City Brain, kept as the defaults;
   3. (ask) ask the mock Guardian for a permission token for exactly one action (set_signal_plan on that node);
      for an action that needs a preview (valve, grid switch) it previews first, like the Twin demands;
   4. (act) send `actuate` with that token and an idempotency key. If Guardian refuses, is silent, or the preview says

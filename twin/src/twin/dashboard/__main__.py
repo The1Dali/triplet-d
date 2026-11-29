@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> None:
             print(f"Live feed is off: {live.error}")
     hub = Hub(cfg.dashboard, topology, layout, sources=sources, fingerprint=fingerprint(topology), live=live)
     ui.run(lambda: build_page(hub), host=a.host or cfg.dashboard.host, port=a.port or cfg.dashboard.port,
-           title="Triplet 04 · Twin dashboard", reload=False, show=False, favicon="🏙️")
+           title="Triplet D · Twin dashboard", reload=False, show=False, favicon="🏙️")
 
 
 if __name__ in {"__main__", "__mp_main__"}:

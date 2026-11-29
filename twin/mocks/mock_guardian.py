@@ -1,4 +1,4 @@
-"""Mock Guardian: a thin, scripted stand-in made by the Twin team (rule R1). It is NOT 9antra's Guardian.
+"""Mock Guardian: a thin, scripted stand-in made by the Twin team (rule R1). It is NOT the real Guardian.
 
 What it does, on cue and with no logic of its own:
   * answers a request for a permission token the way you tell it to: approve, refuse, slow (approve after a delay),
