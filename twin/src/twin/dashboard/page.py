@@ -516,7 +516,7 @@ def build_page(hub: Hub) -> None:
         ui.label("Waiting for a run").classes("text-xl")
         ui.label("The map and timeline fill in when something happens. A quiet Twin writes almost nothing, on purpose: normal readings are not logged.").classes("text-dim text-sm")
         ui.label("To see it work, start a scenario:").classes("text-dim text-sm")
-        ui.code('python mocks/example_client.py --key dev-scenario-key-change-me --tool run_scenario --args \'{"name": "fake_reading"}\'', language="bash")
+        ui.code('python mocks/example_client.py --key $TWIN_KEY_SCENARIO --tool run_scenario --args \'{"name": "fake_reading"}\'', language="bash")
         ui.label("or look at made-up data with:  python -m twin.dashboard --sample").classes("text-dim text-sm")
         ui.label("Looking in: " + (", ".join(str(src) for src in hub.follower.sources) or "nowhere (no sources set)")).classes("text-dim text-xs")
 

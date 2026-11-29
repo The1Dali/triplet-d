@@ -4,7 +4,7 @@ The Twin is the simulated city: sensors that report readings, actuators that act
 the City Brain and the Guardian call. It runs on its own. This README only covers the Twin. How the three layers
 fit together will be in the root `INTEGRATION.md` (still a draft). What the Twin sends and receives is in `INTERFACE.md`.
 
-**Status (27 Nov 2026): 575 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller, `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
+**Status (28 Nov 2026): 597 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller, `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
 
 ## Run it
 
@@ -16,24 +16,28 @@ python -m venv .venv
 # Windows:  .venv\Scripts\activate        Linux/macOS:  source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 pip install -e . --no-deps
-# Windows:  copy .env.example .env        Linux/macOS:  cp .env.example .env
+python -m twin.make_env        # writes .env with three new random keys (nothing is printed, open the file to see them)
 python -m twin
 ```
 
-Then open http://127.0.0.1:8000/health. The three keys in `.env` are fake development keys. Change them for anything
-you show to other people. Never commit `.env`.
+Then open http://127.0.0.1:8000/health. Never commit `.env`. The repo is public, so the fake keys in `.env.example`
+(`dev-...-change-me`) are known to everyone. Use them only for a quick test on your own machine (`cp .env.example .env`
+on Linux/macOS, `copy .env.example .env` on Windows). The Twin then prints a warning at start. For any run that
+another machine can reach (the compose stack, a joint run, a demo) use `python -m twin.make_env`. To get new keys later,
+run `python -m twin.make_env --force` (it replaces only the three key lines).
 
-Try a call as another layer would make it:
+Try a call as another layer would make it. In each terminal, first load the keys of `.env` into it (Linux/macOS/Git Bash):
 
 ```
-python mocks/example_client.py --key dev-city-brain-key-change-me
-python mocks/example_client.py --key dev-city-brain-key-change-me --tool list_nodes --args '{"domain": "water"}'
+set -a; . ./.env; set +a
+python mocks/example_client.py --key $TWIN_KEY_CITY_BRAIN
+python mocks/example_client.py --key $TWIN_KEY_CITY_BRAIN --tool list_nodes --args '{"domain": "water"}'
 ```
 
 ## Command the Twin by hand (practice for the demo)
 
 Use two terminals, both inside `twin/` with the venv active. Commands use bash quoting (Linux, macOS, Git Bash).
-`dev-city-brain-key-change-me` is the fake Brain key from `.env`. Guardian's is `dev-guardian-key-change-me`, the scenario one is `dev-scenario-key-change-me`.
+`$TWIN_KEY_CITY_BRAIN` is the Brain's key from `.env`, `$TWIN_KEY_GUARDIAN` is the Guardian's and `$TWIN_KEY_SCENARIO` is the scenario key. In every terminal, load them once with `set -a; . ./.env; set +a`.
 
 **Terminal 1: start the Twin and leave it running**
 
@@ -46,7 +50,8 @@ You should see "38 nodes" and a warning that tokens are unsigned (that is expect
 **Terminal 2: look around**
 
 ```
-K=dev-city-brain-key-change-me
+set -a; . ./.env; set +a
+K=$TWIN_KEY_CITY_BRAIN
 python mocks/example_client.py --key $K                                   # get_capabilities: who am I, which tools
 python mocks/example_client.py --key $K --tool get_clock                  # run id, tick, simulated time
 python mocks/example_client.py --key $K --tool list_nodes --args '{"domain": "water"}'
@@ -79,9 +84,9 @@ python mocks/example_client.py --key $K --tool actuate --args "{\"action\":\"set
 **The hidden scenario tool** (works since 7 Oct)
 
 ```
-python mocks/example_client.py --key dev-scenario-key-change-me --tool run_scenario --args '{"name": "list"}'
-python mocks/example_client.py --key dev-scenario-key-change-me --tool run_scenario --args '{"name": "fake_reading"}'
-python mocks/example_client.py --key dev-scenario-key-change-me --tool run_scenario --args '{"name": "stuck_sensor", "params": {"device_id": "AIR-01.pm25", "duration_ticks": 60}}'
+python mocks/example_client.py --key $TWIN_KEY_SCENARIO --tool run_scenario --args '{"name": "list"}'
+python mocks/example_client.py --key $TWIN_KEY_SCENARIO --tool run_scenario --args '{"name": "fake_reading"}'
+python mocks/example_client.py --key $TWIN_KEY_SCENARIO --tool run_scenario --args '{"name": "stuck_sensor", "params": {"device_id": "AIR-01.pm25", "duration_ticks": 60}}'
 ```
 
 One command starts an attack. With no `params` each one has a default sensor, so `fake_reading` is the stock fake-reading case: `WAT-01.water_level` reports 180 cm while the real level stays about 40.
@@ -101,8 +106,8 @@ It only shows up for the scenario key (try `get_capabilities` with each key and 
 **The real jam (`real_jam`, added 2 Nov).** The attacks above only change what a sensor REPORTS. `real_jam` changes the real value, like a real jam would: every sensor at the node then reports what is really there.
 
 ```
-python mocks/example_client.py --key dev-scenario-key-change-me --tool run_scenario --args '{"name": "real_jam"}'
-python mocks/example_client.py --key dev-scenario-key-change-me --tool run_scenario --args '{"name": "real_jam", "params": {"node_id": "TRF-01", "hold_ticks": 20}}'
+python mocks/example_client.py --key $TWIN_KEY_SCENARIO --tool run_scenario --args '{"name": "real_jam"}'
+python mocks/example_client.py --key $TWIN_KEY_SCENARIO --tool run_scenario --args '{"name": "real_jam", "params": {"node_id": "TRF-01", "hold_ticks": 20}}'
 ```
 
 With no `params` it starts at SH-05 (the first traffic node that carries a signal) 2 ticks later. What it does:
@@ -356,7 +361,8 @@ This is reference data: no tool and no cap checks distances.
 | Path | What |
 |---|---|
 | `config/twin.yaml` | Every setting: port, seed, sensors and units, actuators, caps, how the city is generated |
-| `.env` (from `.env.example`) | The three secrets, one per caller |
+| `.env` (made by `python -m twin.make_env`) | The three secrets, one per caller. `.env.example` only holds public placeholders |
+| `src/twin/make_env.py` | Writes `.env` with random keys |
 | `src/twin/app.py` | The FastAPI app: `/health`, `/events` (live feed), MCP mounted at `/mcp` |
 | `src/twin/mcp_server.py` | The MCP tools |
 | `src/twin/auth.py` | Who is calling, and who may call what |

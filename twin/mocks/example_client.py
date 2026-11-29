@@ -1,7 +1,7 @@
 """Smallest possible client: what City Brain or Guardian code does to talk to the Twin.
 Shows a call with and without a key. The real mock Brain and mock Guardian arrive on 9 Oct.
 
-    python mocks/example_client.py --url http://127.0.0.1:8000 --key dev-city-brain-key-change-me
+    python mocks/example_client.py --url http://127.0.0.1:8000 --key $TWIN_KEY_CITY_BRAIN
 """
 import argparse
 import asyncio
