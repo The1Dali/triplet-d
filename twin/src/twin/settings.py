@@ -312,6 +312,17 @@ class Secrets(BaseSettings):
     scenario: SecretStr = Field(min_length=8)
 
 
+# The fake development keys written in .env.example. The repo is public, so everybody knows them.
+PLACEHOLDER_KEYS = frozenset({"dev-city-brain-key-change-me", "dev-guardian-key-change-me", "dev-scenario-key-change-me"})
+
+
+def placeholder_key_names(secrets: "Secrets") -> list[str]:
+    """Which keys still hold one of the public placeholder values. Returns the names only, never the values."""
+    held = {"TWIN_KEY_CITY_BRAIN": secrets.city_brain, "TWIN_KEY_GUARDIAN": secrets.guardian,
+            "TWIN_KEY_SCENARIO": secrets.scenario}
+    return [name for name, secret in held.items() if secret.get_secret_value() in PLACEHOLDER_KEYS]
+
+
 class Settings(BaseModel):
     config: TwinConfig
     secrets: Secrets

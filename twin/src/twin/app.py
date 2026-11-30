@@ -22,7 +22,7 @@ from .containment import ContainmentBook
 from .scenarios import ScenarioBook
 from .runlog import RunLog
 from .storage import open_action_state, open_history
-from .settings import TWIN_ROOT, Settings, load_settings
+from .settings import TWIN_ROOT, Settings, load_settings, placeholder_key_names
 from .sim import Simulation
 from .util import now_iso
 
@@ -72,6 +72,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     mcp = build_mcp(topology, keyring, sim, book, containment, scenarios, layout)
     if cfg.tokens.mode == "unsigned":
         log.warning("TOKENS ARE UNSIGNED (tokens.mode: unsigned). Fine for mocks and the hand-over, not for v1.0.")
+    exposed = placeholder_key_names(settings.secrets)
+    if exposed:
+        reach = ("it listens on every network interface, so other machines can reach it"
+                 if cfg.server.host not in ("127.0.0.1", "localhost", "::1") else "it listens on this machine only")
+        log.warning("PUBLIC PLACEHOLDER KEYS IN USE (%s). They are written in the public repo, so anyone who can reach this "
+                    "Twin can use them (%s). Run `python -m twin.make_env --force` to get random keys.", ", ".join(exposed), reach)
     mcp_app = mcp.streamable_http_app(transport_security=mcp_transport_security())   # the MCP endpoint lives at /mcp inside this app
 
     @contextlib.asynccontextmanager
