@@ -4,9 +4,9 @@
 
 | Layer | Team | Folder |
 |---|---|---|
-| Twin | Trinity (IEEE FSM) | `twin/` |
-| City Brain | The Architects (IEEE ENSI) | `brain/` |
-| Guardian | black box (IEEE INSAT) | `guardian/` |
+| Twin | Trinity | `twin/` |
+| City Brain | The Architects | `brain/` |
+| Guardian | black box | `guardian/` |
 
 ## One-command start
 
