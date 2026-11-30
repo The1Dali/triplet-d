@@ -1,7 +1,7 @@
 [project]
 name = "twin-layer"
 version = "0.1.0"
-description = "Twin layer (simulated city) for TSYP14 City Brain Convergence, Triplet 04"
+description = "Twin layer (simulated city) for TSYP14 City Brain Convergence, Triplet D"
 requires-python = ">=3.12"
 dynamic = ["dependencies"]
 
