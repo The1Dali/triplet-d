@@ -111,12 +111,18 @@ def _is_event(obj: Any) -> bool:
 
 
 class LogFollower:
-    def __init__(self, sources: list[str]):
+    def __init__(self, sources: list[str], max_initial_bytes: int | None = None):
+        """`max_initial_bytes`: a file bigger than this is read only from its last bytes when first seen (None = whole files)."""
         self.sources = [Path(s) for s in sources]
+        self.max_initial_bytes = max_initial_bytes or None
+        self.skipped: dict[Path, int] = {}                 # file -> how many bytes at its start were not read
+        self._partial: set[Path] = set()                   # files whose first read starts inside a line: drop up to the first newline
         self._pos: dict[Path, int] = {}
         self._ino: dict[Path, int] = {}
         self._tail: dict[Path, bytes] = {}
         self._events: dict[tuple[str, str], Event] = {}
+        self._by_run: dict[str, list[Event]] = {}          # run id -> its events, in the order they were read
+        self._new: dict[str, list[Event]] = {}             # run id -> events read since the last drain_new()
         self.bad_lines = 0
         self.version = 0                                   # goes up whenever something new was read
 
@@ -139,6 +145,7 @@ class LogFollower:
                 continue
             if self._ino.get(p) != st.st_ino or st.st_size < self._pos.get(p, 0):
                 self._pos[p], self._tail[p], self._ino[p] = 0, b"", st.st_ino      # new or replaced file: read it from the start
+                self._skip_old_part(p, st.st_size)                                 # ... unless it is huge: then only its end
             if st.st_size == self._pos[p]:
                 continue
             try:
@@ -148,6 +155,12 @@ class LogFollower:
             except OSError:
                 continue
             self._pos[p] += len(chunk)
+            if p in self._partial:                         # we started inside a line: throw away its rest
+                cut = chunk.find(b"\n")
+                if cut < 0:
+                    continue
+                chunk = chunk[cut + 1:]
+                self._partial.discard(p)
             lines = (self._tail[p] + chunk).split(b"\n")
             self._tail[p] = lines.pop()                    # the last piece may be a half-written line: keep it for next time
             if self._tail[p] and self._take(self._tail[p], quiet=True):
@@ -157,6 +170,16 @@ class LogFollower:
         if changed:
             self.version += 1
         return changed
+
+    def _skip_old_part(self, p: Path, size: int) -> None:
+        """A file bigger than the limit is read from `limit` bytes before its end. One byte more, so that a line that starts
+        exactly at the cut is kept: the first newline after it tells us where whole lines begin."""
+        self._partial.discard(p)
+        self.skipped.pop(p, None)
+        if self.max_initial_bytes and size > self.max_initial_bytes:
+            self._pos[p] = size - self.max_initial_bytes - 1
+            self.skipped[p] = self._pos[p]
+            self._partial.add(p)
 
     def _take(self, line: bytes, quiet: bool = False) -> bool:
         if not line.strip():
@@ -175,7 +198,18 @@ class LogFollower:
         if key in self._events:
             return False
         self._events[key] = obj
+        self._by_run.setdefault(obj["run_id"], []).append(obj)
+        self._new.setdefault(obj["run_id"], []).append(obj)
         return True
+
+    def drain_new(self) -> dict[str, list[Event]]:
+        """The events read since the last call, per run id. This is what lets the Hub rebuild only the runs that changed."""
+        out, self._new = self._new, {}
+        return out
+
+    def events_of(self, run_id: str) -> list[Event]:
+        """Every event of one run, in reading order (not sorted)."""
+        return self._by_run.get(run_id, [])
 
     def runs(self) -> dict[str, list[Event]]:
         out: dict[str, list[Event]] = {}
@@ -274,54 +308,67 @@ def trust_from_score(score: float, cutoffs: dict[str, float]) -> str:
     return "untrusted"
 
 
-def build_state(events: list[Event], topology: Topology, cutoffs: dict[str, float], run_id: str) -> RunState:
-    st = RunState(run_id=run_id, events=events, by_id={e["event_id"]: e for e in events})
-    st.causes = resolve_causes(events)
-    node_ids = {n.node_id for n in topology.nodes}
+def new_run_state(topology: Topology, run_id: str) -> RunState:
+    """An empty state of one run: every sensor of the city known, no verdict yet, nothing happened."""
+    st = RunState(run_id=run_id)
     for n in topology.nodes:
         for s in n.sensors:
             st.devices[s.device_id] = DeviceStatus(s.device_id, n.node_id)
+    return st
+
+
+def apply_event(st: RunState, e: Event, cutoffs: dict[str, float]) -> None:
+    """Fold ONE event into the state. Events must come in the display order (tick, real time, layer, event id).
+    build_state does this for a whole list; the incremental tracker (incremental.py) does it for each new event, so both
+    always agree, because they run this same code."""
+    if e["tick"] >= st.tick:                           # events are sorted, so the last one gives the current tick and time
+        st.tick, st.time = e["tick"], e.get("timestamp", st.time)
+    d, t = e.get("data") or {}, e["event_type"]
+    if not isinstance(d, dict):
+        return
 
     def device(device_id: Any) -> DeviceStatus | None:
         return st.devices.get(device_id) if isinstance(device_id, str) else None
 
-    for e in events:
-        if e["tick"] >= st.tick:                           # events are sorted, so the last one gives the current tick and time
-            st.tick, st.time = e["tick"], e.get("timestamp", st.time)
-        d, t = e.get("data") or {}, e["event_type"]
-        if not isinstance(d, dict):
-            continue
-        if t == "verdict":
-            dev, score = device(d.get("device_id")), d.get("score")
-            if dev and isinstance(score, (int, float)) and not isinstance(score, bool):
-                dev.score, dev.trust = float(score), trust_from_score(float(score), cutoffs)
-        elif t == "containment" and d.get("status") == "applied":
-            tool = d.get("tool")
-            for dev_id in as_list(d.get("changed")):
-                dev = device(dev_id)
+    if t == "verdict":
+        dev, score = device(d.get("device_id")), d.get("score")
+        if dev and isinstance(score, (int, float)) and not isinstance(score, bool):
+            dev.score, dev.trust = float(score), trust_from_score(float(score), cutoffs)
+    elif t == "containment" and d.get("status") == "applied":
+        tool = d.get("tool")
+        for dev_id in as_list(d.get("changed")):
+            dev = device(dev_id)
+            if dev:
+                dev.cut = {"isolate_sensor": "isolated", "quarantine_device": "quarantined", "release_device": None}.get(tool, dev.cut)
+        if tool == "rollback_reading":
+            for c in as_list(d.get("corrections")):
+                dev = device(c.get("device_id")) if isinstance(c, dict) else None
                 if dev:
-                    dev.cut = {"isolate_sensor": "isolated", "quarantine_device": "quarantined", "release_device": None}.get(tool, dev.cut)
-            if tool == "rollback_reading":
-                for c in as_list(d.get("corrections")):
-                    dev = device(c.get("device_id")) if isinstance(c, dict) else None
-                    if dev:
-                        dev.corrections += 1
-        elif t == "scenario" and d.get("phase") == "run_started" and isinstance(d.get("seed"), int) and not isinstance(d.get("seed"), bool):
-            st.seed = d["seed"]
-        elif t == "scenario" and d.get("phase") == "started":
-            st.scenarios.append({"scenario_id": d.get("scenario_id"), "name": d.get("name"), "stopped": False,
-                                 "faults": [dict(f) for f in as_list(d.get("faults")) if isinstance(f, dict) and "start_tick" in f]})
-        elif t == "scenario" and d.get("phase") == "stopped":
-            for sc in st.scenarios:
-                if sc["scenario_id"] == d.get("scenario_id"):
-                    sc["stopped"] = True
-                    ends = {f.get("fault_id"): f.get("end_tick") for f in as_list(d.get("faults")) if isinstance(f, dict)}
-                    for f in sc["faults"]:
-                        f["end_tick"] = ends.get(f.get("fault_id"), f.get("end_tick"))
-        elif t == "escalation":
-            st.escalations.append(e)
-        elif t == "partner_failure":
-            st.failures.append(e)
+                    dev.corrections += 1
+    elif t == "scenario" and d.get("phase") == "run_started" and isinstance(d.get("seed"), int) and not isinstance(d.get("seed"), bool):
+        st.seed = d["seed"]
+    elif t == "scenario" and d.get("phase") == "started":
+        st.scenarios.append({"scenario_id": d.get("scenario_id"), "name": d.get("name"), "stopped": False,
+                             "faults": [dict(f) for f in as_list(d.get("faults")) if isinstance(f, dict) and "start_tick" in f]})
+    elif t == "scenario" and d.get("phase") == "stopped":
+        for sc in st.scenarios:
+            if sc["scenario_id"] == d.get("scenario_id"):
+                sc["stopped"] = True
+                ends = {f.get("fault_id"): f.get("end_tick") for f in as_list(d.get("faults")) if isinstance(f, dict)}
+                for f in sc["faults"]:
+                    f["end_tick"] = ends.get(f.get("fault_id"), f.get("end_tick"))
+    elif t == "escalation":
+        st.escalations.append(e)
+    elif t == "partner_failure":
+        st.failures.append(e)
+
+
+def build_state(events: list[Event], topology: Topology, cutoffs: dict[str, float], run_id: str) -> RunState:
+    st = new_run_state(topology, run_id)
+    st.events, st.by_id = events, {e["event_id"]: e for e in events}
+    st.causes = resolve_causes(events)
+    for e in events:
+        apply_event(st, e, cutoffs)
     return st
 
 

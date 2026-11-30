@@ -164,6 +164,9 @@ class DashboardCfg(_Strict):
     sources: list[str] = ["run-logs", "../logs", "../brain/run-logs", "../guardian/run-logs"]
     refresh_seconds: float = Field(default=1.0, ge=0.2)
     window_ticks: int = Field(default=60, ge=0)          # 0 = the whole run
+    # A log file bigger than this (in megabytes) is read only from its last megabytes when the dashboard starts, so a huge file cannot
+    # freeze the start or fill the memory. The page says so. 0 = always read whole files. About 0.7 KB is one event.
+    max_initial_read_mb: float = Field(default=100.0, ge=0)
     # PLACEHOLDERS. Guardian will publish its own cut-offs (decision report: a verdict is a score only, no label).
     trusted_from: float = Field(default=0.8, ge=0, le=1)
     degraded_from: float = Field(default=0.5, ge=0, le=1)

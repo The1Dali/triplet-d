@@ -167,6 +167,7 @@ dashboard:
   sources: [run-logs, ../logs, ../brain/run-logs, ../guardian/run-logs]   # the last two are guesses, a missing folder is ignored
   refresh_seconds: 1.0
   window_ticks: 60            # how many ticks the timeline shows (0 = the whole run)
+  max_initial_read_mb: 100    # a log file bigger than this is read only from its last 100 MB at start (0 = read whole files). About 140,000 events
   trusted_from: 0.8           # PLACEHOLDER cut-offs until Guardian publishes its own
   degraded_from: 0.5
   live_feed: true            # also read the Twin's live feed (/events) for the newest sensor values (needs TWIN_KEY_CITY_BRAIN in the environment or twin/.env)
