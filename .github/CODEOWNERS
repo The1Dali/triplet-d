@@ -1,5 +1,9 @@
-# PLACEHOLDER. Needs the three teams' GitHub handles.
-# Format, once known:
-#   /twin/      @handle
-#   /brain/     @handle
-#   /guardian/  @handle
+
+# Shared files (README, INTEGRATION.md, TESTBOOK.md, docker-compose.yml, docs/, logs/): any one of the three can approve
+*             @The1Dali @housseinelyatim-exe @Adam-BH
+/.github/     @The1Dali @housseinelyatim-exe @Adam-BH
+
+# One team per layer
+/twin/        @The1Dali
+/brain/       @housseinelyatim-exe
+/guardian/    @Adam-BH
