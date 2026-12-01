@@ -132,12 +132,14 @@ def _parse(ts: str) -> datetime | None:
 
 
 def tick_clock(events: list[Event]):
-    """tick -> 'HH:MM:SS' of simulated time, fitted on the first and last event (the simulated clock is a straight line)."""
-    pts = [(e["tick"], _parse(e.get("timestamp", ""))) for e in events]
-    pts = [(t, d) for t, d in pts if d]
-    if len(pts) < 2 or pts[0][0] == pts[-1][0]:
+    """tick -> 'HH:MM:SS' of simulated time, fitted on the first and last event (the simulated clock is a straight line).
+    Only those two events matter, so it looks for them from both ends instead of reading the time of every event."""
+    n = len(events)
+    i = next((k for k in range(n) if _parse(events[k].get("timestamp", "")) is not None), None)
+    j = next((k for k in range(n - 1, -1, -1) if _parse(events[k].get("timestamp", "")) is not None), None)
+    if i is None or i == j or events[i]["tick"] == events[j]["tick"]:     # fewer than two readable times, or both on one tick
         return lambda t: ""
-    (t0, d0), (t1, d1) = pts[0], pts[-1]
+    t0, d0, t1, d1 = events[i]["tick"], _parse(events[i]["timestamp"]), events[j]["tick"], _parse(events[j]["timestamp"])
     step = (d1 - d0) / (t1 - t0)
     return lambda t: (d0 + step * (t - t0)).strftime("%H:%M:%S")
 
@@ -260,7 +262,8 @@ def timeline_scene(state: RunState, selected: str | None = None, window_ticks: i
         loose = [e for e in evs if e["event_id"] not in linked and e["event_id"] != selected and lane >= 0]
         if len(loose) > 1:
             clusters[(lane, tick)] = loose
-            evs = [e for e in evs if e not in loose]
+            loose_ids = {id(e) for e in loose}                                  # by identity: comparing whole event dicts one by one is what made the whole-run view crawl
+            evs = [e for e in evs if id(e) not in loose_ids]
         n = len(evs) + (1 if (lane, tick) in clusters else 0)
         slots = [(k - (n - 1) / 2) * 34 for k in range(n)]                    # side by side, centred on the tick
         for k, e in enumerate(evs):
@@ -269,6 +272,7 @@ def timeline_scene(state: RunState, selected: str | None = None, window_ticks: i
             for e in clusters[(lane, tick)]:
                 pos[e["event_id"]] = (round(x_of(tick) + slots[-1], 1), ys[lane])
     clustered = {e["event_id"] for evs in clusters.values() for e in evs}
+    cluster_of = {id(e): evs for evs in clusters.values() for e in evs}      # event -> the cluster it sits in, built once
 
     body: list[str] = []                                                      # everything inside the clip rectangle
 
@@ -343,7 +347,7 @@ def timeline_scene(state: RunState, selected: str | None = None, window_ticks: i
         halo = f'<circle cx="{x}" cy="{y}" r="24" fill="none" stroke="{TEXT}" stroke-width="4"/>' if sel else ""
         if e["event_id"] in clustered:
             # one glyph for the whole group, drawn once (for the first member)
-            members = next(v for v in clusters.values() if e in v)
+            members = cluster_of[id(e)]
             if e is members[0]:
                 names = ", ".join(summarize(m) for m in members[:8]) + (" ..." if len(members) > 8 else "")
                 body.append(f'<g opacity="{opa}"><circle cx="{x}" cy="{y}" r="17" fill="{color}" fill-opacity="0.25" stroke="{color}" stroke-width="3"/>'

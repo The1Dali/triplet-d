@@ -11,7 +11,8 @@ from nicegui import ui
 
 from ..models import Layout, Topology
 from ..settings import DashboardCfg
-from .events import Event, LogFollower, RunState, as_list, build_state, display_type, format_wall, node_status, split_sessions, summarize
+from .events import Event, LogFollower, RunState, as_list, build_state, display_type, format_wall, node_status, sort_key, split_sessions, summarize
+from .incremental import RunTracker
 from .live import LiveFeed
 from .nodes import HEX, glyph
 from .style import BG, DIM, EDGE, FONT, FONT_FILES, FONT_NAME, HEADER_BG, PANEL_2, DOMAIN_COLORS, DOMAIN_NAMES, LANE_OF_TYPE, LANES, LINE, PANEL, TEXT, TRUST_COLORS, TRUST_NAMES
@@ -28,27 +29,47 @@ class Hub:
                  fingerprint: str | None = None, live: LiveFeed | None = None):
         self.cfg, self.topology, self.layout, self.fingerprint = cfg, topology, layout, fingerprint
         self.live = live                       # None = no live values (the page then only shows what the logs say)
-        self.follower = LogFollower(sources if sources is not None else cfg.sources)
+        self.follower = LogFollower(sources if sources is not None else cfg.sources, int(cfg.max_initial_read_mb * 1_000_000))
         self.cutoffs = {"trusted": cfg.trusted_from, "degraded": cfg.degraded_from}
         self._cache: tuple[Any, ...] | None = None
         self._runs: list[str] = []
+        self._latest: dict[str, tuple[str, int]] = {}   # run id -> newest (real time, tick), to put the newest run first
+        self._trackers: dict[str, RunTracker] = {}      # runs with one Twin session: kept up to date event by event
         self._states: dict[str, RunState] = {}          # the CURRENT session of each run id (the newest Twin start)
         self._all_states: dict[str, RunState] = {}      # every session of the run id together (the old view)
 
     def poll(self) -> None:
+        """Read new log lines and bring the state of the runs that got some up to date. Runs nothing happened in are left alone."""
         self.follower.poll()
         key = self.follower.version
-        if self._cache != (key,):
-            self._cache = (key,)
-            runs = self.follower.runs()
-            self._runs = sorted(runs, key=lambda r: max((e.get("wall", ""), e["tick"]) for e in runs[r]), reverse=True)
-            self._states, self._all_states = {}, {}
-            for r, ev in runs.items():
-                parts = split_sessions(ev)                  # a restarted Twin reuses the run id: its old events must not mix into the new session
-                now = build_state(parts[-1], self.topology, self.cutoffs, r)
-                every = now if len(parts) == 1 else build_state(ev, self.topology, self.cutoffs, r)
-                now.sessions = every.sessions = len(parts)
-                self._states[r], self._all_states[r] = now, every
+        if self._cache == (key,):
+            return
+        self._cache = (key,)
+        for run_id, fresh in self.follower.drain_new().items():
+            self._update_run(run_id, fresh)
+        self._runs = sorted(self._latest, key=lambda r: self._latest[r], reverse=True)
+
+    def _update_run(self, run_id: str, fresh: list[Event]) -> None:
+        fresh = sorted(fresh, key=sort_key)
+        tracker = self._trackers.get(run_id)
+        if tracker is not None and tracker.can_take(fresh):
+            tracker.take(fresh)                             # fast path: the new events simply come after the old ones
+            self._latest[run_id] = tracker.latest
+            return
+        # Slow path (first sight of a run, a restarted Twin, an event that arrived late): rebuild this run from all its events
+        ev = sorted(self.follower.events_of(run_id), key=sort_key)
+        self._trackers.pop(run_id, None)
+        parts = split_sessions(ev)                          # a restarted Twin reuses the run id: its old events must not mix into the new session
+        if len(parts) == 1 and RunTracker.eligible(parts[0]):
+            tracker = RunTracker(self.topology, self.cutoffs, run_id, parts[0])
+            self._trackers[run_id] = tracker
+            now = every = tracker.state
+        else:
+            now = build_state(parts[-1], self.topology, self.cutoffs, run_id)
+            every = now if len(parts) == 1 else build_state(ev, self.topology, self.cutoffs, run_id)
+        now.sessions = every.sessions = len(parts)
+        self._states[run_id], self._all_states[run_id] = now, every
+        self._latest[run_id] = max((e.get("wall", ""), e["tick"]) for e in ev)
 
     def run_ids(self) -> list[str]:
         return self._runs
@@ -56,6 +77,14 @@ class Hub:
     def state(self, run_id: str | None, all_sessions: bool = False) -> RunState | None:
         """The state of a run. By default only its newest session (since the last Twin start); all_sessions=True gives every session."""
         return (self._all_states if all_sessions else self._states).get(run_id or (self._runs[0] if self._runs else ""))
+
+    def skipped_note(self) -> str | None:
+        """Said on the page when a huge log file was only read from its end, so nobody mistakes a cut history for a whole one."""
+        if not self.follower.skipped:
+            return None
+        names = ", ".join(f"{p.name} ({n / 1e6:.0f} MB)" for p, n in list(self.follower.skipped.items())[:3])
+        return (f"Big log file: the start was not read ({names}), so older events are missing. "
+                f"Limit: dashboard.max_initial_read_mb = {self.cfg.max_initial_read_mb:g}.")
 
     def city_mismatch(self, st: RunState) -> str | None:
         """The map is drawn from OUR config. If the log came from a different city, say so instead of drawing a wrong map."""
@@ -292,7 +321,7 @@ def build_page(hub: Hub) -> None:
             sample_chip.set_visibility(False)
             stand_in_chip.set_visibility(False)
             return
-        mismatch = hub.city_mismatch(st)
+        mismatch = hub.city_mismatch(st) or hub.skipped_note()
         warn.set_text(mismatch or "")
         warn.set_visibility(bool(mismatch))
         sample_chip.set_visibility(_is_sample(st))
