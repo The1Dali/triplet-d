@@ -1,0 +1,8 @@
+# City Brain: keys and certificates (written by tools/setup.py), module logs, local tooling
+secrets/
+logs/*
+!logs/.gitkeep
+.venv/
+ui/node_modules/
+__pycache__/
+.pytest_cache/

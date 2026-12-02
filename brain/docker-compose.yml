@@ -1,0 +1,30 @@
+# The City Brain alone, with its mock Twin and mock Guardian (R1). From brain/:
+#   python tools/setup.py          (first time: certificates, keys, broker accounts)
+#   docker compose up -d broker    then  python run.py --mocks   (or --mock-llm without Ollama)
+#   docker compose up              everything in containers; timeline on http://localhost:8090
+# The triplet's shared docker-compose.yml at the repo root is agreed by all three teams.
+
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    ports: ["8883:8883"]
+    volumes:
+      - ./broker:/mosquitto/config:ro
+      - ./secrets/broker:/mosquitto/secrets:ro
+    restart: unless-stopped
+
+  brain:
+    build: .
+    command: ${BRAIN_CMD:-python run.py --mocks}
+    depends_on: [broker]
+    environment:
+      BRAIN_CONFIG_OVERLAY: config/overlays/docker
+    volumes:
+      - ./secrets:/app/brain/secrets:ro
+      - ../logs:/app/logs                      # R2: one log file per scenario run
+    ports:
+      - "8090:8090"                            # live timeline (R3)
+      - "8080:8080"                            # graph context API
+    extra_hosts:
+      - "host.docker.internal:host-gateway"    # Ollama on the host
+    restart: unless-stopped
