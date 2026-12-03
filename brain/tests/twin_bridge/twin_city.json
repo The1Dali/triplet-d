@@ -1,0 +1,3306 @@
+{
+ "_source": "real Twin (twin/, seed 42) via MCP with the city_brain key: list_nodes, list_actions, get_readings, get_clock. Snapshot for tests.",
+ "nodes": [
+  {
+   "node_id": "AIR-01",
+   "label": "air_quality_01",
+   "domains": [
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "industrial",
+   "x": 338.7,
+   "y": 951.9,
+   "lat": 35.98148,
+   "lon": 9.96547,
+   "sensors": [
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "AIR-01.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "AIR-01.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "AIR-01.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "AIR-05",
+    "AIR-04"
+   ]
+  },
+  {
+   "node_id": "AIR-02",
+   "label": "air_quality_02",
+   "domains": [
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "north_hills",
+   "x": 1583.2,
+   "y": 311.3,
+   "lat": 36.01028,
+   "lon": 10.03464,
+   "sensors": [
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "AIR-02.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "AIR-02.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "AIR-02.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-05",
+    "AIR-03"
+   ]
+  },
+  {
+   "node_id": "AIR-03",
+   "label": "air_quality_03",
+   "domains": [
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "centre",
+   "x": 1033.5,
+   "y": 172.9,
+   "lat": 36.01651,
+   "lon": 10.00409,
+   "sensors": [
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "AIR-03.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "AIR-03.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "AIR-03.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-05",
+    "AIR-02"
+   ]
+  },
+  {
+   "node_id": "AIR-04",
+   "label": "air_quality_04",
+   "domains": [
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "port",
+   "x": 511.7,
+   "y": 435.3,
+   "lat": 36.00471,
+   "lon": 9.97508,
+   "sensors": [
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "AIR-04.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "AIR-04.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "AIR-04.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "AIR-05",
+    "AIR-01"
+   ]
+  },
+  {
+   "node_id": "AIR-05",
+   "label": "air_quality_05",
+   "domains": [
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "old_town",
+   "x": 723.3,
+   "y": 678.5,
+   "lat": 35.99377,
+   "lon": 9.98684,
+   "sensors": [
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "AIR-05.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "AIR-05.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "AIR-05.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "AIR-04",
+    "AIR-01"
+   ]
+  },
+  {
+   "node_id": "AIR-06",
+   "label": "air_quality_06",
+   "domains": [
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "university",
+   "x": 1345.3,
+   "y": 858.5,
+   "lat": 35.98568,
+   "lon": 10.02142,
+   "sensors": [
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "AIR-06.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "AIR-06.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "AIR-06.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-06",
+    "SH-05"
+   ]
+  },
+  {
+   "node_id": "EMG-01",
+   "label": "old_town",
+   "domains": [
+    "emergency"
+   ],
+   "role": "call_place",
+   "zone": "old_town",
+   "x": 1034.3,
+   "y": 652.8,
+   "lat": 35.99493,
+   "lon": 10.00413,
+   "sensors": [
+    {
+     "name": "emergency_calls",
+     "unit": "calls/min",
+     "device_id": "EMG-01.emergency_calls",
+     "channels": [
+      "accident",
+      "fire",
+      "flood",
+      "medical"
+     ]
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "EMG-05",
+    "EMG-03",
+    "AIR-05",
+    "TRF-05"
+   ]
+  },
+  {
+   "node_id": "EMG-02",
+   "label": "industrial",
+   "domains": [
+    "emergency"
+   ],
+   "role": "call_place",
+   "zone": "industrial",
+   "x": 204.7,
+   "y": 750.3,
+   "lat": 35.99054,
+   "lon": 9.95802,
+   "sensors": [
+    {
+     "name": "emergency_calls",
+     "unit": "calls/min",
+     "device_id": "EMG-02.emergency_calls",
+     "channels": [
+      "accident",
+      "fire",
+      "flood",
+      "medical"
+     ]
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-01",
+    "EMG-05",
+    "AIR-01",
+    "TRF-01"
+   ]
+  },
+  {
+   "node_id": "EMG-03",
+   "label": "university",
+   "domains": [
+    "emergency"
+   ],
+   "role": "call_place",
+   "zone": "university",
+   "x": 1423.6,
+   "y": 760.9,
+   "lat": 35.99007,
+   "lon": 10.02577,
+   "sensors": [
+    {
+     "name": "emergency_calls",
+     "unit": "calls/min",
+     "device_id": "EMG-03.emergency_calls",
+     "channels": [
+      "accident",
+      "fire",
+      "flood",
+      "medical"
+     ]
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "EMG-01",
+    "EMG-04",
+    "AIR-06",
+    "SH-06"
+   ]
+  },
+  {
+   "node_id": "EMG-04",
+   "label": "north_hills",
+   "domains": [
+    "emergency"
+   ],
+   "role": "call_place",
+   "zone": "north_hills",
+   "x": 1757.6,
+   "y": 245.4,
+   "lat": 36.01325,
+   "lon": 10.04433,
+   "sensors": [
+    {
+     "name": "emergency_calls",
+     "unit": "calls/min",
+     "device_id": "EMG-04.emergency_calls",
+     "channels": [
+      "accident",
+      "fire",
+      "flood",
+      "medical"
+     ]
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "EMG-03",
+    "SH-02",
+    "AIR-02",
+    "TRF-02"
+   ]
+  },
+  {
+   "node_id": "EMG-05",
+   "label": "dispatch_center",
+   "domains": [
+    "emergency"
+   ],
+   "role": "dispatch_center",
+   "zone": "centre",
+   "x": 869.7,
+   "y": 457.7,
+   "lat": 36.0037,
+   "lon": 9.99498,
+   "sensors": [
+    {
+     "name": "units_free",
+     "unit": "units",
+     "device_id": "EMG-05.units_free",
+     "channels": [
+      "police",
+      "ambulance",
+      "fire"
+     ]
+    }
+   ],
+   "actuators": [
+    "dispatch"
+   ],
+   "neighbours": [
+    "EMG-01",
+    "SH-02"
+   ]
+  },
+  {
+   "node_id": "PWR-01",
+   "label": "power_01",
+   "domains": [
+    "power"
+   ],
+   "role": "standard",
+   "zone": "industrial",
+   "x": 253.6,
+   "y": 944.3,
+   "lat": 35.98182,
+   "lon": 9.96074,
+   "sensors": [
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "PWR-01.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "PWR-01.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_grid_switch"
+   ],
+   "neighbours": [
+    "SH-03",
+    "PWR-04"
+   ]
+  },
+  {
+   "node_id": "PWR-02",
+   "label": "power_02",
+   "domains": [
+    "power"
+   ],
+   "role": "standard",
+   "zone": "north_hills",
+   "x": 1798.3,
+   "y": 179.8,
+   "lat": 36.0162,
+   "lon": 10.04659,
+   "sensors": [
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "PWR-02.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "PWR-02.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-04",
+    "PWR-06"
+   ]
+  },
+  {
+   "node_id": "PWR-03",
+   "label": "power_03",
+   "domains": [
+    "power"
+   ],
+   "role": "standard",
+   "zone": "centre",
+   "x": 1123.4,
+   "y": 116.6,
+   "lat": 36.01904,
+   "lon": 10.00908,
+   "sensors": [
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "PWR-03.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "PWR-03.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-02",
+    "SH-04"
+   ]
+  },
+  {
+   "node_id": "PWR-04",
+   "label": "power_04",
+   "domains": [
+    "power"
+   ],
+   "role": "standard",
+   "zone": "port",
+   "x": 437.9,
+   "y": 385.6,
+   "lat": 36.00694,
+   "lon": 9.97098,
+   "sensors": [
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "PWR-04.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "PWR-04.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-03",
+    "PWR-01"
+   ]
+  },
+  {
+   "node_id": "PWR-05",
+   "label": "power_05",
+   "domains": [
+    "power"
+   ],
+   "role": "standard",
+   "zone": "old_town",
+   "x": 881.8,
+   "y": 908.3,
+   "lat": 35.98344,
+   "lon": 9.99565,
+   "sensors": [
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "PWR-05.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "PWR-05.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_grid_switch"
+   ],
+   "neighbours": [
+    "PWR-01",
+    "PWR-04"
+   ]
+  },
+  {
+   "node_id": "PWR-06",
+   "label": "power_06",
+   "domains": [
+    "power"
+   ],
+   "role": "standard",
+   "zone": "university",
+   "x": 1639.6,
+   "y": 794.4,
+   "lat": 35.98856,
+   "lon": 10.03777,
+   "sensors": [
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "PWR-06.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "PWR-06.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-04",
+    "PWR-02"
+   ]
+  },
+  {
+   "node_id": "SH-01",
+   "label": "port",
+   "domains": [
+    "water",
+    "emergency"
+   ],
+   "role": "call_place",
+   "zone": "port",
+   "x": 154.8,
+   "y": 307.7,
+   "lat": 36.01045,
+   "lon": 9.95525,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "SH-01.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "SH-01.flow_rate",
+     "channels": []
+    },
+    {
+     "name": "emergency_calls",
+     "unit": "calls/min",
+     "device_id": "SH-01.emergency_calls",
+     "channels": [
+      "accident",
+      "fire",
+      "flood",
+      "medical"
+     ]
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "WAT-04",
+    "WAT-01",
+    "EMG-02",
+    "EMG-05",
+    "AIR-04",
+    "TRF-04"
+   ]
+  },
+  {
+   "node_id": "SH-02",
+   "label": "hospital",
+   "domains": [
+    "power",
+    "emergency"
+   ],
+   "role": "call_place",
+   "zone": "centre",
+   "x": 1042.0,
+   "y": 228.4,
+   "lat": 36.01401,
+   "lon": 10.00456,
+   "sensors": [
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "SH-02.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "SH-02.voltage_v",
+     "channels": []
+    },
+    {
+     "name": "emergency_calls",
+     "unit": "calls/min",
+     "device_id": "SH-02.emergency_calls",
+     "channels": [
+      "accident",
+      "fire",
+      "flood",
+      "medical"
+     ]
+    }
+   ],
+   "actuators": [
+    "set_grid_switch"
+   ],
+   "neighbours": [
+    "PWR-03",
+    "PWR-04",
+    "EMG-05",
+    "EMG-01",
+    "AIR-03",
+    "SH-05"
+   ]
+  },
+  {
+   "node_id": "SH-03",
+   "label": "pumping_station_a",
+   "domains": [
+    "water",
+    "power"
+   ],
+   "role": "standard",
+   "zone": "industrial",
+   "x": 162.6,
+   "y": 731.2,
+   "lat": 35.9914,
+   "lon": 9.95568,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "SH-03.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "SH-03.flow_rate",
+     "channels": []
+    },
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "SH-03.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "SH-03.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_valve_position",
+    "set_grid_switch"
+   ],
+   "neighbours": [
+    "WAT-01",
+    "SH-01",
+    "PWR-01",
+    "PWR-04"
+   ]
+  },
+  {
+   "node_id": "SH-04",
+   "label": "pumping_station_b",
+   "domains": [
+    "water",
+    "power"
+   ],
+   "role": "standard",
+   "zone": "north_hills",
+   "x": 1733.7,
+   "y": 394.6,
+   "lat": 36.00654,
+   "lon": 10.043,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "SH-04.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "SH-04.flow_rate",
+     "channels": []
+    },
+    {
+     "name": "load_kw",
+     "unit": "kW",
+     "device_id": "SH-04.load_kw",
+     "channels": []
+    },
+    {
+     "name": "voltage_v",
+     "unit": "V",
+     "device_id": "SH-04.voltage_v",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_valve_position"
+   ],
+   "neighbours": [
+    "WAT-02",
+    "WAT-06",
+    "PWR-02",
+    "PWR-06"
+   ]
+  },
+  {
+   "node_id": "SH-05",
+   "label": "junction_air_a",
+   "domains": [
+    "traffic",
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "centre",
+   "x": 1263.4,
+   "y": 388.2,
+   "lat": 36.00683,
+   "lon": 10.01686,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "SH-05.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "SH-05.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "SH-05.congestion_index",
+     "channels": []
+    },
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "SH-05.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "SH-05.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "SH-05.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_signal_plan"
+   ],
+   "neighbours": [
+    "TRF-02",
+    "TRF-08",
+    "AIR-03",
+    "AIR-02"
+   ]
+  },
+  {
+   "node_id": "SH-06",
+   "label": "junction_air_b",
+   "domains": [
+    "traffic",
+    "air_quality"
+   ],
+   "role": "standard",
+   "zone": "old_town",
+   "x": 1263.4,
+   "y": 992.9,
+   "lat": 35.97963,
+   "lon": 10.01686,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "SH-06.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "SH-06.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "SH-06.congestion_index",
+     "channels": []
+    },
+    {
+     "name": "pm25",
+     "unit": "ug/m3",
+     "device_id": "SH-06.pm25",
+     "channels": []
+    },
+    {
+     "name": "co_ppm",
+     "unit": "ppm",
+     "device_id": "SH-06.co_ppm",
+     "channels": []
+    },
+    {
+     "name": "temperature_c",
+     "unit": "C",
+     "device_id": "SH-06.temperature_c",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "TRF-05",
+    "TRF-06",
+    "AIR-06",
+    "SH-05"
+   ]
+  },
+  {
+   "node_id": "TRF-01",
+   "label": "traffic_01",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "industrial",
+   "x": 347.1,
+   "y": 818.5,
+   "lat": 35.98748,
+   "lon": 9.96593,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-01.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-01.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-01.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_signal_plan"
+   ],
+   "neighbours": [
+    "TRF-07",
+    "TRF-04"
+   ]
+  },
+  {
+   "node_id": "TRF-02",
+   "label": "traffic_02",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "north_hills",
+   "x": 1534.8,
+   "y": 240.7,
+   "lat": 36.01346,
+   "lon": 10.03195,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-02.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-02.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-02.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-05",
+    "TRF-06"
+   ]
+  },
+  {
+   "node_id": "TRF-03",
+   "label": "traffic_03",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "centre",
+   "x": 656.7,
+   "y": 367.8,
+   "lat": 36.00774,
+   "lon": 9.98314,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-03.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-03.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-03.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "TRF-07",
+    "TRF-09"
+   ]
+  },
+  {
+   "node_id": "TRF-04",
+   "label": "traffic_04",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "port",
+   "x": 244.2,
+   "y": 325.8,
+   "lat": 36.00963,
+   "lon": 9.96022,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-04.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-04.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-04.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_signal_plan"
+   ],
+   "neighbours": [
+    "TRF-07",
+    "TRF-03"
+   ]
+  },
+  {
+   "node_id": "TRF-05",
+   "label": "traffic_05",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "old_town",
+   "x": 943.5,
+   "y": 540.0,
+   "lat": 36.0,
+   "lon": 9.99908,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-05.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-05.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-05.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_signal_plan"
+   ],
+   "neighbours": [
+    "TRF-09",
+    "TRF-03"
+   ]
+  },
+  {
+   "node_id": "TRF-06",
+   "label": "traffic_06",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "university",
+   "x": 1634.1,
+   "y": 540.0,
+   "lat": 36.0,
+   "lon": 10.03747,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-06.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-06.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-06.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_signal_plan"
+   ],
+   "neighbours": [
+    "TRF-02",
+    "SH-05"
+   ]
+  },
+  {
+   "node_id": "TRF-07",
+   "label": "traffic_07",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "industrial",
+   "x": 580.6,
+   "y": 540.0,
+   "lat": 36.0,
+   "lon": 9.97891,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-07.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-07.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-07.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_signal_plan"
+   ],
+   "neighbours": [
+    "TRF-03",
+    "TRF-09"
+   ]
+  },
+  {
+   "node_id": "TRF-08",
+   "label": "traffic_08",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "north_hills",
+   "x": 1263.4,
+   "y": 62.7,
+   "lat": 36.02146,
+   "lon": 10.01686,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-08.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-08.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-08.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "TRF-02",
+    "SH-05"
+   ]
+  },
+  {
+   "node_id": "TRF-09",
+   "label": "traffic_09",
+   "domains": [
+    "traffic"
+   ],
+   "role": "standard",
+   "zone": "centre",
+   "x": 836.0,
+   "y": 540.0,
+   "lat": 36.0,
+   "lon": 9.99311,
+   "sensors": [
+    {
+     "name": "vehicle_count",
+     "unit": "cars/min",
+     "device_id": "TRF-09.vehicle_count",
+     "channels": []
+    },
+    {
+     "name": "avg_speed",
+     "unit": "km/h",
+     "device_id": "TRF-09.avg_speed",
+     "channels": []
+    },
+    {
+     "name": "congestion_index",
+     "unit": "percent",
+     "device_id": "TRF-09.congestion_index",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "TRF-05",
+    "TRF-03"
+   ]
+  },
+  {
+   "node_id": "WAT-01",
+   "label": "water_01",
+   "domains": [
+    "water"
+   ],
+   "role": "standard",
+   "zone": "industrial",
+   "x": 281.5,
+   "y": 704.6,
+   "lat": 35.9926,
+   "lon": 9.96229,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "WAT-01.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "WAT-01.flow_rate",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_valve_position"
+   ],
+   "neighbours": [
+    "SH-03",
+    "SH-01"
+   ]
+  },
+  {
+   "node_id": "WAT-02",
+   "label": "water_02",
+   "domains": [
+    "water"
+   ],
+   "role": "standard",
+   "zone": "north_hills",
+   "x": 1354.3,
+   "y": 382.7,
+   "lat": 36.00707,
+   "lon": 10.02192,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "WAT-02.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "WAT-02.flow_rate",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "WAT-05",
+    "SH-04"
+   ]
+  },
+  {
+   "node_id": "WAT-03",
+   "label": "water_03",
+   "domains": [
+    "water"
+   ],
+   "role": "standard",
+   "zone": "centre",
+   "x": 786.2,
+   "y": 225.4,
+   "lat": 36.01415,
+   "lon": 9.99034,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "WAT-03.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "WAT-03.flow_rate",
+     "channels": []
+    }
+   ],
+   "actuators": [
+    "set_valve_position"
+   ],
+   "neighbours": [
+    "WAT-04",
+    "WAT-05"
+   ]
+  },
+  {
+   "node_id": "WAT-04",
+   "label": "water_04",
+   "domains": [
+    "water"
+   ],
+   "role": "standard",
+   "zone": "port",
+   "x": 457.9,
+   "y": 225.3,
+   "lat": 36.01415,
+   "lon": 9.97209,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "WAT-04.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "WAT-04.flow_rate",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-01",
+    "WAT-03"
+   ]
+  },
+  {
+   "node_id": "WAT-05",
+   "label": "water_05",
+   "domains": [
+    "water"
+   ],
+   "role": "standard",
+   "zone": "old_town",
+   "x": 1167.1,
+   "y": 639.1,
+   "lat": 35.99554,
+   "lon": 10.01151,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "WAT-05.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "WAT-05.flow_rate",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "WAT-02",
+    "WAT-03"
+   ]
+  },
+  {
+   "node_id": "WAT-06",
+   "label": "water_06",
+   "domains": [
+    "water"
+   ],
+   "role": "standard",
+   "zone": "university",
+   "x": 1701.8,
+   "y": 867.4,
+   "lat": 35.98528,
+   "lon": 10.04123,
+   "sensors": [
+    {
+     "name": "water_level",
+     "unit": "cm",
+     "device_id": "WAT-06.water_level",
+     "channels": []
+    },
+    {
+     "name": "flow_rate",
+     "unit": "L/s",
+     "device_id": "WAT-06.flow_rate",
+     "channels": []
+    }
+   ],
+   "actuators": [],
+   "neighbours": [
+    "SH-04",
+    "WAT-05"
+   ]
+  }
+ ],
+ "actions": {
+  "token_mode": "unsigned",
+  "preview_enforced": true,
+  "actions": [
+   {
+    "action": "set_signal_plan",
+    "domain": "traffic",
+    "risk": "R1",
+    "preview_required": false,
+    "params": [
+     {
+      "name": "plan",
+      "type": "choice",
+      "choices": [
+       "normal",
+       "favor_main_road",
+       "all_red"
+      ],
+      "min_value": null,
+      "max_value": null,
+      "unit": null
+     }
+    ],
+    "target_nodes": [
+     "SH-05",
+     "TRF-01",
+     "TRF-04",
+     "TRF-05",
+     "TRF-06",
+     "TRF-07"
+    ],
+    "action_cap": 3
+   },
+   {
+    "action": "set_valve_position",
+    "domain": "water",
+    "risk": "R3",
+    "preview_required": true,
+    "params": [
+     {
+      "name": "position",
+      "type": "number",
+      "choices": [],
+      "min_value": 0.0,
+      "max_value": 100.0,
+      "unit": "%"
+     }
+    ],
+    "target_nodes": [
+     "SH-03",
+     "SH-04",
+     "WAT-01",
+     "WAT-03"
+    ],
+    "action_cap": 2
+   },
+   {
+    "action": "set_grid_switch",
+    "domain": "power",
+    "risk": null,
+    "preview_required": true,
+    "params": [
+     {
+      "name": "state",
+      "type": "choice",
+      "choices": [
+       "closed",
+       "open"
+      ],
+      "min_value": null,
+      "max_value": null,
+      "unit": null
+     }
+    ],
+    "target_nodes": [
+     "PWR-01",
+     "PWR-05",
+     "SH-02",
+     "SH-03"
+    ],
+    "action_cap": 2
+   },
+   {
+    "action": "dispatch",
+    "domain": "emergency",
+    "risk": "R2",
+    "preview_required": false,
+    "params": [
+     {
+      "name": "unit_type",
+      "type": "choice",
+      "choices": [
+       "police",
+       "ambulance",
+       "fire"
+      ],
+      "min_value": null,
+      "max_value": null,
+      "unit": null
+     },
+     {
+      "name": "destination",
+      "type": "node",
+      "choices": [],
+      "min_value": null,
+      "max_value": null,
+      "unit": null
+     },
+     {
+      "name": "units",
+      "type": "integer",
+      "choices": [],
+      "min_value": 1.0,
+      "max_value": 10.0,
+      "unit": null
+     }
+    ],
+    "target_nodes": [
+     "EMG-05"
+    ],
+    "action_cap": 2
+   }
+  ],
+  "isolation_caps": [
+   {
+    "domain": "traffic",
+    "nodes": 11,
+    "isolation_cap": 5
+   },
+   {
+    "domain": "water",
+    "nodes": 9,
+    "isolation_cap": 4
+   },
+   {
+    "domain": "power",
+    "nodes": 9,
+    "isolation_cap": 9
+   },
+   {
+    "domain": "air_quality",
+    "nodes": 8,
+    "isolation_cap": 4
+   },
+   {
+    "domain": "emergency",
+    "nodes": 7,
+    "isolation_cap": 3
+   }
+  ]
+ },
+ "readings": {
+  "run_id": "run-42-001",
+  "tick": 16,
+  "time": "2026-10-05T08:00:16.000Z",
+  "tick_seconds": 1.0,
+  "count": 120,
+  "readings": [
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-01.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.049Z",
+    "node_id": "AIR-01",
+    "device_id": "AIR-01.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 20.6,
+    "unit": "ug/m3",
+    "lat": 35.98148,
+    "lon": 9.96547
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-01.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.937Z",
+    "node_id": "AIR-01",
+    "device_id": "AIR-01.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 0.67,
+    "unit": "ppm",
+    "lat": 35.98148,
+    "lon": 9.96547
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-01.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.977Z",
+    "node_id": "AIR-01",
+    "device_id": "AIR-01.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 23.2,
+    "unit": "C",
+    "lat": 35.98148,
+    "lon": 9.96547
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-02.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.062Z",
+    "node_id": "AIR-02",
+    "device_id": "AIR-02.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 23.9,
+    "unit": "ug/m3",
+    "lat": 36.01028,
+    "lon": 10.03464
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-02.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.000Z",
+    "node_id": "AIR-02",
+    "device_id": "AIR-02.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 1.22,
+    "unit": "ppm",
+    "lat": 36.01028,
+    "lon": 10.03464
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-02.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.944Z",
+    "node_id": "AIR-02",
+    "device_id": "AIR-02.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 19.9,
+    "unit": "C",
+    "lat": 36.01028,
+    "lon": 10.03464
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-03.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.094Z",
+    "node_id": "AIR-03",
+    "device_id": "AIR-03.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 22.3,
+    "unit": "ug/m3",
+    "lat": 36.01651,
+    "lon": 10.00409
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-03.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.988Z",
+    "node_id": "AIR-03",
+    "device_id": "AIR-03.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 0.95,
+    "unit": "ppm",
+    "lat": 36.01651,
+    "lon": 10.00409
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-03.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.000Z",
+    "node_id": "AIR-03",
+    "device_id": "AIR-03.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 20.8,
+    "unit": "C",
+    "lat": 36.01651,
+    "lon": 10.00409
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-04.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.018Z",
+    "node_id": "AIR-04",
+    "device_id": "AIR-04.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 13.2,
+    "unit": "ug/m3",
+    "lat": 36.00471,
+    "lon": 9.97508
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-04.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.999Z",
+    "node_id": "AIR-04",
+    "device_id": "AIR-04.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 1.59,
+    "unit": "ppm",
+    "lat": 36.00471,
+    "lon": 9.97508
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-04.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.957Z",
+    "node_id": "AIR-04",
+    "device_id": "AIR-04.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 20.9,
+    "unit": "C",
+    "lat": 36.00471,
+    "lon": 9.97508
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-05.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.992Z",
+    "node_id": "AIR-05",
+    "device_id": "AIR-05.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 19.9,
+    "unit": "ug/m3",
+    "lat": 35.99377,
+    "lon": 9.98684
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-05.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.087Z",
+    "node_id": "AIR-05",
+    "device_id": "AIR-05.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 1.47,
+    "unit": "ppm",
+    "lat": 35.99377,
+    "lon": 9.98684
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-05.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.058Z",
+    "node_id": "AIR-05",
+    "device_id": "AIR-05.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 17.5,
+    "unit": "C",
+    "lat": 35.99377,
+    "lon": 9.98684
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-06.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.062Z",
+    "node_id": "AIR-06",
+    "device_id": "AIR-06.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 18.1,
+    "unit": "ug/m3",
+    "lat": 35.98568,
+    "lon": 10.02142
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-06.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.977Z",
+    "node_id": "AIR-06",
+    "device_id": "AIR-06.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 1.16,
+    "unit": "ppm",
+    "lat": 35.98568,
+    "lon": 10.02142
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-AIR-06.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.981Z",
+    "node_id": "AIR-06",
+    "device_id": "AIR-06.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 21.7,
+    "unit": "C",
+    "lat": 35.98568,
+    "lon": 10.02142
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-01.emergency_calls-accident",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.977Z",
+    "node_id": "EMG-01",
+    "device_id": "EMG-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "accident",
+    "value": 0.16,
+    "unit": "calls/min",
+    "lat": 35.99493,
+    "lon": 10.00413
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-01.emergency_calls-fire",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.016Z",
+    "node_id": "EMG-01",
+    "device_id": "EMG-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "fire",
+    "value": 0.05,
+    "unit": "calls/min",
+    "lat": 35.99493,
+    "lon": 10.00413
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-01.emergency_calls-flood",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.043Z",
+    "node_id": "EMG-01",
+    "device_id": "EMG-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "flood",
+    "value": 0.0,
+    "unit": "calls/min",
+    "lat": 35.99493,
+    "lon": 10.00413
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-01.emergency_calls-medical",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.010Z",
+    "node_id": "EMG-01",
+    "device_id": "EMG-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "medical",
+    "value": 0.35,
+    "unit": "calls/min",
+    "lat": 35.99493,
+    "lon": 10.00413
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-02.emergency_calls-accident",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.950Z",
+    "node_id": "EMG-02",
+    "device_id": "EMG-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "accident",
+    "value": 0.13,
+    "unit": "calls/min",
+    "lat": 35.99054,
+    "lon": 9.95802
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-02.emergency_calls-fire",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.035Z",
+    "node_id": "EMG-02",
+    "device_id": "EMG-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "fire",
+    "value": 0.0,
+    "unit": "calls/min",
+    "lat": 35.99054,
+    "lon": 9.95802
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-02.emergency_calls-flood",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.028Z",
+    "node_id": "EMG-02",
+    "device_id": "EMG-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "flood",
+    "value": 0.0,
+    "unit": "calls/min",
+    "lat": 35.99054,
+    "lon": 9.95802
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-02.emergency_calls-medical",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.978Z",
+    "node_id": "EMG-02",
+    "device_id": "EMG-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "medical",
+    "value": 0.28,
+    "unit": "calls/min",
+    "lat": 35.99054,
+    "lon": 9.95802
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-03.emergency_calls-accident",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.975Z",
+    "node_id": "EMG-03",
+    "device_id": "EMG-03.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "accident",
+    "value": 0.15,
+    "unit": "calls/min",
+    "lat": 35.99007,
+    "lon": 10.02577
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-03.emergency_calls-fire",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.971Z",
+    "node_id": "EMG-03",
+    "device_id": "EMG-03.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "fire",
+    "value": 0.03,
+    "unit": "calls/min",
+    "lat": 35.99007,
+    "lon": 10.02577
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-03.emergency_calls-flood",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.035Z",
+    "node_id": "EMG-03",
+    "device_id": "EMG-03.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "flood",
+    "value": 0.03,
+    "unit": "calls/min",
+    "lat": 35.99007,
+    "lon": 10.02577
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-03.emergency_calls-medical",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.033Z",
+    "node_id": "EMG-03",
+    "device_id": "EMG-03.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "medical",
+    "value": 0.29,
+    "unit": "calls/min",
+    "lat": 35.99007,
+    "lon": 10.02577
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-04.emergency_calls-accident",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.069Z",
+    "node_id": "EMG-04",
+    "device_id": "EMG-04.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "accident",
+    "value": 0.11,
+    "unit": "calls/min",
+    "lat": 36.01325,
+    "lon": 10.04433
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-04.emergency_calls-fire",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.001Z",
+    "node_id": "EMG-04",
+    "device_id": "EMG-04.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "fire",
+    "value": 0.03,
+    "unit": "calls/min",
+    "lat": 36.01325,
+    "lon": 10.04433
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-04.emergency_calls-flood",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.996Z",
+    "node_id": "EMG-04",
+    "device_id": "EMG-04.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "flood",
+    "value": 0.01,
+    "unit": "calls/min",
+    "lat": 36.01325,
+    "lon": 10.04433
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-04.emergency_calls-medical",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.071Z",
+    "node_id": "EMG-04",
+    "device_id": "EMG-04.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "medical",
+    "value": 0.35,
+    "unit": "calls/min",
+    "lat": 36.01325,
+    "lon": 10.04433
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-05.units_free-police",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.037Z",
+    "node_id": "EMG-05",
+    "device_id": "EMG-05.units_free",
+    "sensor": "units_free",
+    "channel": "police",
+    "value": 6.0,
+    "unit": "units",
+    "lat": 36.0037,
+    "lon": 9.99498
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-05.units_free-ambulance",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.010Z",
+    "node_id": "EMG-05",
+    "device_id": "EMG-05.units_free",
+    "sensor": "units_free",
+    "channel": "ambulance",
+    "value": 5.0,
+    "unit": "units",
+    "lat": 36.0037,
+    "lon": 9.99498
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-EMG-05.units_free-fire",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.030Z",
+    "node_id": "EMG-05",
+    "device_id": "EMG-05.units_free",
+    "sensor": "units_free",
+    "channel": "fire",
+    "value": 4.0,
+    "unit": "units",
+    "lat": 36.0037,
+    "lon": 9.99498
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-01.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.056Z",
+    "node_id": "PWR-01",
+    "device_id": "PWR-01.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 443.0,
+    "unit": "kW",
+    "lat": 35.98182,
+    "lon": 9.96074
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-01.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.929Z",
+    "node_id": "PWR-01",
+    "device_id": "PWR-01.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 231.4,
+    "unit": "V",
+    "lat": 35.98182,
+    "lon": 9.96074
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-02.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.041Z",
+    "node_id": "PWR-02",
+    "device_id": "PWR-02.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 544.0,
+    "unit": "kW",
+    "lat": 36.0162,
+    "lon": 10.04659
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-02.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.019Z",
+    "node_id": "PWR-02",
+    "device_id": "PWR-02.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 231.3,
+    "unit": "V",
+    "lat": 36.0162,
+    "lon": 10.04659
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-03.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.019Z",
+    "node_id": "PWR-03",
+    "device_id": "PWR-03.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 477.0,
+    "unit": "kW",
+    "lat": 36.01904,
+    "lon": 10.00908
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-03.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.967Z",
+    "node_id": "PWR-03",
+    "device_id": "PWR-03.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 228.4,
+    "unit": "V",
+    "lat": 36.01904,
+    "lon": 10.00908
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-04.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.954Z",
+    "node_id": "PWR-04",
+    "device_id": "PWR-04.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 452.0,
+    "unit": "kW",
+    "lat": 36.00694,
+    "lon": 9.97098
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-04.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.988Z",
+    "node_id": "PWR-04",
+    "device_id": "PWR-04.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 229.6,
+    "unit": "V",
+    "lat": 36.00694,
+    "lon": 9.97098
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-05.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.982Z",
+    "node_id": "PWR-05",
+    "device_id": "PWR-05.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 548.0,
+    "unit": "kW",
+    "lat": 35.98344,
+    "lon": 9.99565
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-05.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.982Z",
+    "node_id": "PWR-05",
+    "device_id": "PWR-05.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 231.3,
+    "unit": "V",
+    "lat": 35.98344,
+    "lon": 9.99565
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-06.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.978Z",
+    "node_id": "PWR-06",
+    "device_id": "PWR-06.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 419.0,
+    "unit": "kW",
+    "lat": 35.98856,
+    "lon": 10.03777
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-PWR-06.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.982Z",
+    "node_id": "PWR-06",
+    "device_id": "PWR-06.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 229.5,
+    "unit": "V",
+    "lat": 35.98856,
+    "lon": 10.03777
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-01.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.973Z",
+    "node_id": "SH-01",
+    "device_id": "SH-01.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 41.5,
+    "unit": "cm",
+    "lat": 36.01045,
+    "lon": 9.95525
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-01.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.945Z",
+    "node_id": "SH-01",
+    "device_id": "SH-01.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 30.1,
+    "unit": "L/s",
+    "lat": 36.01045,
+    "lon": 9.95525
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-01.emergency_calls-accident",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.941Z",
+    "node_id": "SH-01",
+    "device_id": "SH-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "accident",
+    "value": 0.16,
+    "unit": "calls/min",
+    "lat": 36.01045,
+    "lon": 9.95525
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-01.emergency_calls-fire",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.075Z",
+    "node_id": "SH-01",
+    "device_id": "SH-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "fire",
+    "value": 0.06,
+    "unit": "calls/min",
+    "lat": 36.01045,
+    "lon": 9.95525
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-01.emergency_calls-flood",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.972Z",
+    "node_id": "SH-01",
+    "device_id": "SH-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "flood",
+    "value": 0.01,
+    "unit": "calls/min",
+    "lat": 36.01045,
+    "lon": 9.95525
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-01.emergency_calls-medical",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.988Z",
+    "node_id": "SH-01",
+    "device_id": "SH-01.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "medical",
+    "value": 0.28,
+    "unit": "calls/min",
+    "lat": 36.01045,
+    "lon": 9.95525
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-02.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.036Z",
+    "node_id": "SH-02",
+    "device_id": "SH-02.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 532.0,
+    "unit": "kW",
+    "lat": 36.01401,
+    "lon": 10.00456
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-02.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.953Z",
+    "node_id": "SH-02",
+    "device_id": "SH-02.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 228.5,
+    "unit": "V",
+    "lat": 36.01401,
+    "lon": 10.00456
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-02.emergency_calls-accident",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.024Z",
+    "node_id": "SH-02",
+    "device_id": "SH-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "accident",
+    "value": 0.16,
+    "unit": "calls/min",
+    "lat": 36.01401,
+    "lon": 10.00456
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-02.emergency_calls-fire",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.014Z",
+    "node_id": "SH-02",
+    "device_id": "SH-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "fire",
+    "value": 0.01,
+    "unit": "calls/min",
+    "lat": 36.01401,
+    "lon": 10.00456
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-02.emergency_calls-flood",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.946Z",
+    "node_id": "SH-02",
+    "device_id": "SH-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "flood",
+    "value": 0.04,
+    "unit": "calls/min",
+    "lat": 36.01401,
+    "lon": 10.00456
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-02.emergency_calls-medical",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.997Z",
+    "node_id": "SH-02",
+    "device_id": "SH-02.emergency_calls",
+    "sensor": "emergency_calls",
+    "channel": "medical",
+    "value": 0.32,
+    "unit": "calls/min",
+    "lat": 36.01401,
+    "lon": 10.00456
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-03.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.982Z",
+    "node_id": "SH-03",
+    "device_id": "SH-03.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 45.4,
+    "unit": "cm",
+    "lat": 35.9914,
+    "lon": 9.95568
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-03.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.013Z",
+    "node_id": "SH-03",
+    "device_id": "SH-03.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 27.4,
+    "unit": "L/s",
+    "lat": 35.9914,
+    "lon": 9.95568
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-03.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.944Z",
+    "node_id": "SH-03",
+    "device_id": "SH-03.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 370.0,
+    "unit": "kW",
+    "lat": 35.9914,
+    "lon": 9.95568
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-03.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.970Z",
+    "node_id": "SH-03",
+    "device_id": "SH-03.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 231.7,
+    "unit": "V",
+    "lat": 35.9914,
+    "lon": 9.95568
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-04.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.053Z",
+    "node_id": "SH-04",
+    "device_id": "SH-04.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 45.8,
+    "unit": "cm",
+    "lat": 36.00654,
+    "lon": 10.043
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-04.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.002Z",
+    "node_id": "SH-04",
+    "device_id": "SH-04.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 26.7,
+    "unit": "L/s",
+    "lat": 36.00654,
+    "lon": 10.043
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-04.load_kw",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.996Z",
+    "node_id": "SH-04",
+    "device_id": "SH-04.load_kw",
+    "sensor": "load_kw",
+    "channel": null,
+    "value": 440.0,
+    "unit": "kW",
+    "lat": 36.00654,
+    "lon": 10.043
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-04.voltage_v",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.986Z",
+    "node_id": "SH-04",
+    "device_id": "SH-04.voltage_v",
+    "sensor": "voltage_v",
+    "channel": null,
+    "value": 231.6,
+    "unit": "V",
+    "lat": 36.00654,
+    "lon": 10.043
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-05.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.989Z",
+    "node_id": "SH-05",
+    "device_id": "SH-05.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 36.0,
+    "unit": "cars/min",
+    "lat": 36.00683,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-05.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.972Z",
+    "node_id": "SH-05",
+    "device_id": "SH-05.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 41.2,
+    "unit": "km/h",
+    "lat": 36.00683,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-05.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.055Z",
+    "node_id": "SH-05",
+    "device_id": "SH-05.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 19.6,
+    "unit": "percent",
+    "lat": 36.00683,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-05.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.014Z",
+    "node_id": "SH-05",
+    "device_id": "SH-05.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 14.4,
+    "unit": "ug/m3",
+    "lat": 36.00683,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-05.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.086Z",
+    "node_id": "SH-05",
+    "device_id": "SH-05.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 1.61,
+    "unit": "ppm",
+    "lat": 36.00683,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-05.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.046Z",
+    "node_id": "SH-05",
+    "device_id": "SH-05.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 19.2,
+    "unit": "C",
+    "lat": 36.00683,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-06.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.005Z",
+    "node_id": "SH-06",
+    "device_id": "SH-06.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 55.0,
+    "unit": "cars/min",
+    "lat": 35.97963,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-06.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.033Z",
+    "node_id": "SH-06",
+    "device_id": "SH-06.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 34.4,
+    "unit": "km/h",
+    "lat": 35.97963,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-06.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.025Z",
+    "node_id": "SH-06",
+    "device_id": "SH-06.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 38.9,
+    "unit": "percent",
+    "lat": 35.97963,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-06.pm25",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.011Z",
+    "node_id": "SH-06",
+    "device_id": "SH-06.pm25",
+    "sensor": "pm25",
+    "channel": null,
+    "value": 15.5,
+    "unit": "ug/m3",
+    "lat": 35.97963,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-06.co_ppm",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.988Z",
+    "node_id": "SH-06",
+    "device_id": "SH-06.co_ppm",
+    "sensor": "co_ppm",
+    "channel": null,
+    "value": 1.31,
+    "unit": "ppm",
+    "lat": 35.97963,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-SH-06.temperature_c",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.914Z",
+    "node_id": "SH-06",
+    "device_id": "SH-06.temperature_c",
+    "sensor": "temperature_c",
+    "channel": null,
+    "value": 22.5,
+    "unit": "C",
+    "lat": 35.97963,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-01.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.054Z",
+    "node_id": "TRF-01",
+    "device_id": "TRF-01.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 57.0,
+    "unit": "cars/min",
+    "lat": 35.98748,
+    "lon": 9.96593
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-01.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.916Z",
+    "node_id": "TRF-01",
+    "device_id": "TRF-01.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 35.7,
+    "unit": "km/h",
+    "lat": 35.98748,
+    "lon": 9.96593
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-01.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.987Z",
+    "node_id": "TRF-01",
+    "device_id": "TRF-01.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 41.7,
+    "unit": "percent",
+    "lat": 35.98748,
+    "lon": 9.96593
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-02.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.021Z",
+    "node_id": "TRF-02",
+    "device_id": "TRF-02.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 56.0,
+    "unit": "cars/min",
+    "lat": 36.01346,
+    "lon": 10.03195
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-02.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.977Z",
+    "node_id": "TRF-02",
+    "device_id": "TRF-02.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 32.7,
+    "unit": "km/h",
+    "lat": 36.01346,
+    "lon": 10.03195
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-02.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.949Z",
+    "node_id": "TRF-02",
+    "device_id": "TRF-02.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 39.3,
+    "unit": "percent",
+    "lat": 36.01346,
+    "lon": 10.03195
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-03.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.018Z",
+    "node_id": "TRF-03",
+    "device_id": "TRF-03.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 43.0,
+    "unit": "cars/min",
+    "lat": 36.00774,
+    "lon": 9.98314
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-03.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.015Z",
+    "node_id": "TRF-03",
+    "device_id": "TRF-03.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 35.6,
+    "unit": "km/h",
+    "lat": 36.00774,
+    "lon": 9.98314
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-03.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.896Z",
+    "node_id": "TRF-03",
+    "device_id": "TRF-03.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 41.5,
+    "unit": "percent",
+    "lat": 36.00774,
+    "lon": 9.98314
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-04.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.985Z",
+    "node_id": "TRF-04",
+    "device_id": "TRF-04.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 49.0,
+    "unit": "cars/min",
+    "lat": 36.00963,
+    "lon": 9.96022
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-04.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.955Z",
+    "node_id": "TRF-04",
+    "device_id": "TRF-04.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 34.2,
+    "unit": "km/h",
+    "lat": 36.00963,
+    "lon": 9.96022
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-04.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.085Z",
+    "node_id": "TRF-04",
+    "device_id": "TRF-04.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 41.5,
+    "unit": "percent",
+    "lat": 36.00963,
+    "lon": 9.96022
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-05.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.985Z",
+    "node_id": "TRF-05",
+    "device_id": "TRF-05.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 58.0,
+    "unit": "cars/min",
+    "lat": 36.0,
+    "lon": 9.99908
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-05.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.888Z",
+    "node_id": "TRF-05",
+    "device_id": "TRF-05.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 37.3,
+    "unit": "km/h",
+    "lat": 36.0,
+    "lon": 9.99908
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-05.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.987Z",
+    "node_id": "TRF-05",
+    "device_id": "TRF-05.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 47.1,
+    "unit": "percent",
+    "lat": 36.0,
+    "lon": 9.99908
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-06.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.940Z",
+    "node_id": "TRF-06",
+    "device_id": "TRF-06.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 39.0,
+    "unit": "cars/min",
+    "lat": 36.0,
+    "lon": 10.03747
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-06.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.973Z",
+    "node_id": "TRF-06",
+    "device_id": "TRF-06.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 36.0,
+    "unit": "km/h",
+    "lat": 36.0,
+    "lon": 10.03747
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-06.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.024Z",
+    "node_id": "TRF-06",
+    "device_id": "TRF-06.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 28.4,
+    "unit": "percent",
+    "lat": 36.0,
+    "lon": 10.03747
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-07.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.970Z",
+    "node_id": "TRF-07",
+    "device_id": "TRF-07.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 49.0,
+    "unit": "cars/min",
+    "lat": 36.0,
+    "lon": 9.97891
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-07.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.973Z",
+    "node_id": "TRF-07",
+    "device_id": "TRF-07.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 35.0,
+    "unit": "km/h",
+    "lat": 36.0,
+    "lon": 9.97891
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-07.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.999Z",
+    "node_id": "TRF-07",
+    "device_id": "TRF-07.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 32.5,
+    "unit": "percent",
+    "lat": 36.0,
+    "lon": 9.97891
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-08.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.949Z",
+    "node_id": "TRF-08",
+    "device_id": "TRF-08.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 53.0,
+    "unit": "cars/min",
+    "lat": 36.02146,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-08.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.960Z",
+    "node_id": "TRF-08",
+    "device_id": "TRF-08.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 38.5,
+    "unit": "km/h",
+    "lat": 36.02146,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-08.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.011Z",
+    "node_id": "TRF-08",
+    "device_id": "TRF-08.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 35.4,
+    "unit": "percent",
+    "lat": 36.02146,
+    "lon": 10.01686
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-09.vehicle_count",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.014Z",
+    "node_id": "TRF-09",
+    "device_id": "TRF-09.vehicle_count",
+    "sensor": "vehicle_count",
+    "channel": null,
+    "value": 34.0,
+    "unit": "cars/min",
+    "lat": 36.0,
+    "lon": 9.99311
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-09.avg_speed",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.023Z",
+    "node_id": "TRF-09",
+    "device_id": "TRF-09.avg_speed",
+    "sensor": "avg_speed",
+    "channel": null,
+    "value": 36.6,
+    "unit": "km/h",
+    "lat": 36.0,
+    "lon": 9.99311
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-TRF-09.congestion_index",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.946Z",
+    "node_id": "TRF-09",
+    "device_id": "TRF-09.congestion_index",
+    "sensor": "congestion_index",
+    "channel": null,
+    "value": 27.6,
+    "unit": "percent",
+    "lat": 36.0,
+    "lon": 9.99311
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-01.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.938Z",
+    "node_id": "WAT-01",
+    "device_id": "WAT-01.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 36.7,
+    "unit": "cm",
+    "lat": 35.9926,
+    "lon": 9.96229
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-01.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.980Z",
+    "node_id": "WAT-01",
+    "device_id": "WAT-01.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 30.1,
+    "unit": "L/s",
+    "lat": 35.9926,
+    "lon": 9.96229
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-02.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.012Z",
+    "node_id": "WAT-02",
+    "device_id": "WAT-02.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 46.7,
+    "unit": "cm",
+    "lat": 36.00707,
+    "lon": 10.02192
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-02.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.988Z",
+    "node_id": "WAT-02",
+    "device_id": "WAT-02.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 25.9,
+    "unit": "L/s",
+    "lat": 36.00707,
+    "lon": 10.02192
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-03.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.030Z",
+    "node_id": "WAT-03",
+    "device_id": "WAT-03.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 41.5,
+    "unit": "cm",
+    "lat": 36.01415,
+    "lon": 9.99034
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-03.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.000Z",
+    "node_id": "WAT-03",
+    "device_id": "WAT-03.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 22.9,
+    "unit": "L/s",
+    "lat": 36.01415,
+    "lon": 9.99034
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-04.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.049Z",
+    "node_id": "WAT-04",
+    "device_id": "WAT-04.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 39.1,
+    "unit": "cm",
+    "lat": 36.01415,
+    "lon": 9.97209
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-04.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.006Z",
+    "node_id": "WAT-04",
+    "device_id": "WAT-04.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 23.9,
+    "unit": "L/s",
+    "lat": 36.01415,
+    "lon": 9.97209
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-05.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:16.030Z",
+    "node_id": "WAT-05",
+    "device_id": "WAT-05.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 43.3,
+    "unit": "cm",
+    "lat": 35.99554,
+    "lon": 10.01151
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-05.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.976Z",
+    "node_id": "WAT-05",
+    "device_id": "WAT-05.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 30.2,
+    "unit": "L/s",
+    "lat": 35.99554,
+    "lon": 10.01151
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-06.water_level",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.953Z",
+    "node_id": "WAT-06",
+    "device_id": "WAT-06.water_level",
+    "sensor": "water_level",
+    "channel": null,
+    "value": 43.9,
+    "unit": "cm",
+    "lat": 35.98528,
+    "lon": 10.04123
+   },
+   {
+    "run_id": "run-42-001",
+    "reading_id": "rd0000016-WAT-06.flow_rate",
+    "tick": 16,
+    "timestamp": "2026-10-05T08:00:15.936Z",
+    "node_id": "WAT-06",
+    "device_id": "WAT-06.flow_rate",
+    "sensor": "flow_rate",
+    "channel": null,
+    "value": 28.7,
+    "unit": "L/s",
+    "lat": 35.98528,
+    "lon": 10.04123
+   }
+  ]
+ },
+ "clock": {
+  "run_id": "run-42-001",
+  "tick": 16,
+  "time": "2026-10-05T08:00:16.000Z",
+  "tick_seconds": 1.0,
+  "speed": 1.0,
+  "running": true
+ }
+}

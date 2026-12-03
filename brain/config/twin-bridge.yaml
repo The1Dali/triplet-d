@@ -1,0 +1,119 @@
+# Twin bridge (python -m src.twin_bridge): connects the REAL Twin (MCP over HTTP) to the Brain's MQTT bus.
+#
+#   Twin  --MCP get_readings / list_nodes-->  bridge  --city/..., twin/meta, twin/status-->   Brain
+#   Twin  <--MCP preview_action + actuate---  bridge  <--brain/cmd/{target_id}-------------   Brain
+#   (acks go back on twin/actuator/{id} and twin/unit/{id})
+#
+# The bridge speaks on the bus AS the Twin (broker account `twin`, HMAC key twin-brain), so the Brain's input
+# module checks it exactly like the mock Twin. Nothing in twin/ is changed: the bridge is an ordinary caller of
+# the Twin's public MCP tools with the `city_brain` key.
+#
+# Every name below is a translation between the two contracts. Change it here, never in code.
+
+twin:
+  url: http://127.0.0.1:8000          # env TWIN_URL wins
+  key_env: TWIN_KEY_CITY_BRAIN        # the Twin's key for the Brain (given by the Twin team)
+  key_file: secrets/twin-city-brain.key   # used when the env variable is empty (secrets/ is git-ignored)
+  poll_s: 1.0                         # get_readings every poll_s; a tick already relayed is skipped
+  call_timeout_s: 5
+  offline_after_s: 5                  # Twin unreachable this long -> twin/status offline
+
+mqtt:
+  client_id: twin-bridge
+  auth:                               # the Twin's broker account: the ACL already lets it write city/# and twin/#
+    username: twin
+    password_file: secrets/twin-password.txt
+  # also seal for the Guardian (hmacs {brain, guardian}) when this key file exists, like the mock Twin
+  guardian_key_file: secrets/keys/twin-guardian.key
+  cmd_topic: "brain/cmd/+"
+  max_command_age_s: 10               # refuse older / future commands
+
+# Timestamps. The Twin stamps readings with its SIMULATED clock (2026-10-05 unless started with clock.start: now),
+# and the Brain refuses anything more than 10 s from its own clock (E_STALE).
+#   relay: stamp each message when the bridge relays it, keep the Twin's time in `twin_time` (default)
+#   twin:  keep the Twin's timestamp (only with clock.start: now and speed 1)
+timestamps: relay
+
+# Twin zone names -> Brain zone ids (ids must match [a-z0-9-]+). Zones not listed are lowercased, _ -> -.
+# Adjacency is derived from the Twin's node neighbours (two zones are adjacent if a node of one lists a node
+# of the other). Exposure is the Brain's own judgement.
+zones:
+  port:        {name: Port,        type: port,        exposure: high}
+  industrial:  {name: Industrial,  type: industrial,  exposure: medium}
+  centre:      {name: Centre,      type: commercial,  exposure: medium}
+  old_town:    {name: Old town,    type: residential, exposure: medium}
+  north_hills: {name: North hills, type: residential, exposure: low}
+  university:  {name: University,  type: residential, exposure: low}
+
+# Twin sensor -> Brain sensor type. The Twin publishes no datasheet, so min / max / alert are OURS:
+# min / max = what the Brain accepts (outside = E_RANGE), alert = the Brain's alert level, in the Brain unit.
+# value_brain = value_twin * scale. Calm values seen on the Twin (seed 42) are in the comments. TO TUNE.
+# A Twin sensor not listed here is not relayed.
+sensors:
+  water_level:      {type: water_level,     unit: m,            scale: 0.01, min: 0, max: 10,    alert: 1.3}   # 37-47 cm
+  avg_speed:        {type: traffic_speed,   unit: km/h,         scale: 1,    min: 0, max: 200}                 # 33-41
+  vehicle_count:    {type: traffic_flow,    unit: vehicles/min, scale: 1,    min: 0, max: 500}                 # 34-58
+  congestion_index: {type: traffic_density, unit: percent,      scale: 1,    min: 0, max: 100,   alert: 80}    # 20-47; 80 = the Twin team's jam level
+  load_kw:          {type: power_load,      unit: kW,           scale: 1,    min: 0, max: 5000}                # 370-548
+  pm25:             {type: air_quality,     unit: ug/m3,        scale: 1,    min: 0, max: 1000,  alert: 150}   # 13-24
+  co_ppm:           {type: co,              unit: ppm,          scale: 1,    min: 0, max: 1000}                # 0.7-1.6
+  temperature_c:    {type: temperature,     unit: C,            scale: 1,    min: -20, max: 200}               # 18-23
+  voltage_v:        {type: voltage,         unit: V,            scale: 1,    min: 0, max: 500}                 # stored only
+  flow_rate:        {type: water_flow,      unit: L/s,          scale: 1,    min: 0, max: 1000}                # stored only
+
+# The Twin reports emergency calls as a RATE per category (sensor emergency_calls, channel = category, calls/min)
+# at call places, not one message per call. The bridge turns a rate at or above min_rate into one Brain call
+# (city/{zone}/call), at most one per zone and category every repeat_s seconds.
+calls:
+  sensor: emergency_calls
+  min_rate: 1.0                       # calm rates seen: 0-0.35 calls/min
+  repeat_s: 30
+  text: "{rate} {category} calls/min reported at {node} ({zone_name})"
+
+# Twin actuator actions -> Brain actuators. One Brain actuator per Twin node and action:
+# actuator_id = <node id lowercased>-<suffix> (TRF-01 -> trf-01-signal). Each Brain action becomes one Twin action
+# with these params; {opening_pct} = Brain parameter `opening` (0..1) x 100.
+actuators:
+  set_signal_plan:
+    type: traffic_signal
+    suffix: signal
+    actions:
+      normal:   {plan: normal}
+      priority: {plan: favor_main_road}
+  set_valve_position:
+    type: valve
+    suffix: valve
+    actions:
+      open:  {position: "{opening_pct}"}      # Brain sends {opening: 1.0} -> position 100
+      close: {position: 0}
+  set_grid_switch:
+    type: power_grid
+    suffix: grid
+    actions:
+      normal: {state: closed}
+      shed:   {state: open}
+
+# Units. The Twin has no unit ids: a dispatch centre (action `dispatch`) sends N units of a type to a node.
+# The bridge declares `count` Brain units per type at the dispatch centre and turns a Brain `dispatch`
+# (parameters.zone_id) into Twin `dispatch` {unit_type, destination: a node of that zone, units: 1}.
+# The Twin does not report units coming back: a dispatched unit is set free again after busy_s.
+units:
+  action: dispatch
+  busy_s: 60
+  destination_roles: [call_place, standard, dispatch_center]   # preferred node role in the target zone, in order
+  types:
+    ambulance:  {twin_type: ambulance, count: 2}
+    fire_truck: {twin_type: fire,      count: 2}
+    police:     {twin_type: police,    count: 2}
+
+# Permission tokens. The Twin's `actuate` needs a token from Guardian for exactly one action. The Guardian
+# layer is not built yet, so for now the bridge makes an UNSIGNED stand-in token (accepted only while the
+# Twin runs with tokens.mode: unsigned). Replace with the real Guardian's token request once agreed.
+#   stand_in_unsigned | none (send no token: the Twin rejects actuate)
+guardian_token:
+  mode: stand_in_unsigned
+  score: 0.9
+  lifetime_s: 60
+
+logging:
+  file: logs/twin-bridge.jsonl

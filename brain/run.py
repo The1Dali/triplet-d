@@ -4,6 +4,7 @@
     python run.py --mocks            # + mock Twin and mock Guardian: the Brain runs alone (R1)
     python run.py --mocks twin       # only the mock Twin (the real Guardian is connected)
     python run.py --mocks --mock-llm # + scripted LLM instead of Ollama (no GPU)
+    python run.py --real-twin --mocks guardian --mock-llm   # the REAL Twin (MCP) through src.twin_bridge
     python run.py --only input,llm   # a subset
     python run.py --without graph
 
@@ -123,6 +124,9 @@ def select(args, cfg: dict) -> dict[str, str]:
         if unknown:
             raise SystemExit(f"unknown mock(s): {', '.join(sorted(unknown))} (known: {', '.join(cfg['mocks'])})")
         mods.update({k: v for k, v in cfg["mocks"].items() if wanted is None or k in wanted})
+    if getattr(args, "real_twin", False):
+        mods.pop("twin", None)                         # the bridge stands where the mock Twin would
+        mods["twin-bridge"] = cfg["twin_bridge"]
     if args.only:
         mods = {k: v for k, v in mods.items() if k in args.only.split(",")}
     for name in (args.without or "").split(","):
@@ -135,6 +139,8 @@ def main() -> int:
     ap.add_argument("--mocks", nargs="?", const="all", default=None, metavar="twin,guardian",
                     help="also start the mock layers: all of them, or only those listed")
     ap.add_argument("--mock-llm", action="store_true", help="scripted LLM instead of Ollama")
+    ap.add_argument("--real-twin", action="store_true",
+                    help="connect the real Twin (MCP) through the twin bridge, instead of the mock Twin")
     ap.add_argument("--only", help="comma-separated module names")
     ap.add_argument("--without", help="comma-separated module names to leave out")
     args = ap.parse_args()

@@ -49,8 +49,42 @@ laptops connecting over the demo network); `--renew-certs` recreates the certifi
 | Output (safety rules, signed commands) | `python -m src.output` | `src/output/` | `05-output` |
 | Timeline (live screen, run logs) | `python -m src.timeline` | `src/timeline/` | `05-output` |
 | Twin mock (test stand-in) | `python -m mocks.twin` | `mocks/twin/` | see `mocks/README.md` |
+| Twin bridge (the REAL Twin over MCP) | `python -m src.twin_bridge` | `src/twin_bridge/` | below |
 
 Every module reads `config/*.yaml`. To use another config folder (e.g. a local broker without TLS), set `BRAIN_CONFIG_DIR=/path/to/config`.
+
+## Connect the real Twin (twin bridge)
+
+The real Twin (`twin/`) speaks MCP over HTTP; the Brain speaks MQTT. `src/twin_bridge/` sits between them and
+changes nothing in `twin/`: it calls the Twin's public tools with the Brain's key and speaks on the bus as the Twin
+(broker account `twin`, HMAC key twin-brain), so the input module checks it like any Twin message.
+
+| Direction | Twin (MCP) | Brain (MQTT) |
+|---|---|---|
+| City | `list_nodes`, `list_actions` | `twin/meta` (retained) |
+| Readings | `get_readings` every second | `city/{zone}/sensor/{type}/{id}` |
+| Calls | `emergency_calls` rate >= 1 call/min | `city/{zone}/call` |
+| Commands | `preview_action` (valve, grid) + `actuate` | `brain/cmd/{target_id}` |
+| Acks | `actuate` result | `twin/actuator/{id}`, `twin/unit/{id}` |
+
+All names, units and Brain alert levels are in `config/twin-bridge.yaml` (e.g. `WAT-01.water_level` in cm becomes
+`wat-01-water-level` in m; `TRF-01` set_signal_plan becomes actuator `trf-01-signal` with actions normal / priority).
+
+```bash
+cd ../twin && python -m twin                      # the real Twin on :8000 (its own venv, see twin/README.md)
+cd ../brain && docker compose up -d broker
+export TWIN_KEY_CITY_BRAIN=<the Twin's key for the Brain>   # or write it to secrets/twin-city-brain.key
+python run.py --real-twin --mocks guardian --mock-llm       # Brain + bridge + mock Guardian + mock LLM
+```
+
+Limits, to agree with the other teams:
+- **Permission token:** the Guardian layer is not built, so the bridge makes an unsigned stand-in token. It only
+  works while the Twin runs with `tokens.mode: unsigned`.
+- **Units:** the Twin has no unit ids, only counts per type at the dispatch centre (EMG-05). The bridge declares two
+  units per type and sets a dispatched unit free again after `units.busy_s`.
+- **Timestamps:** the Twin stamps readings with its simulated clock; the bridge restamps them when it relays them and
+  keeps the Twin's time in `twin_time`.
+- **Ports:** the Twin dashboard and the Brain graph API both default to 8080. Start the Twin dashboard with `--port 8081`.
 
 ## Tests
 

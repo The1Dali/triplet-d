@@ -21,3 +21,5 @@ mocks:                     # started with --mocks (stand-ins for the other layer
   guardian: mocks.guardian
 
 mock_llm: mocks.mock_llm   # replaces `llm` with --mock-llm (no GPU / no Ollama)
+
+twin_bridge: src.twin_bridge   # --real-twin: the REAL Twin over MCP instead of the mock Twin (config/twin-bridge.yaml)

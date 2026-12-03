@@ -3,3 +3,4 @@ pydantic>=2.9,<3
 pyyaml>=6
 cryptography>=43
 pytest>=8
+mcp==2.3.0          # twin bridge: MCP client to the real Twin (same version as twin/)
