@@ -4,7 +4,7 @@ The Twin is the simulated city: sensors that report readings, actuators that act
 the City Brain and the Guardian call. It runs on its own. This README only covers the Twin. How the three layers
 fit together will be in the root `INTEGRATION.md` (still a draft). What the Twin sends and receives is in `INTERFACE.md`.
 
-**Status (28 Nov 2026): 597 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller, `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
+**Status (3 Dec 2026): 655 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller (plus an optional fourth, the `relay`, which exists only when `TWIN_KEY_RELAY` is set and may only read, preview and actuate), `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
 
 ## Run it
 
@@ -79,7 +79,7 @@ python mocks/example_client.py --key $K --tool actuate --args "{\"action\":\"set
   request gives back the first answer with `"replayed": true` (this is what a retry looks like).
 * Good things to show: no token (`TOKEN_MISSING`), same token twice (`TOKEN_REUSED`), a token for 10 % used on 40 % (`TOKEN_MISMATCH`),
   three valves in one request (`CAP_EXCEEDED`, the cap for water is 2), a valve at 150 (`INVALID_PARAMS`, this one fails as an error, not a rejection).
-* Try the same call with Guardian's key: `FORBIDDEN: 'guardian' may not call actuate`. Only the Brain asks for actions, Guardian only approves them.
+* Try the same call with Guardian's key: `FORBIDDEN: 'guardian' may not call actuate`. Only the Brain (and the optional relay) asks for actions, Guardian only approves them.
 
 **The hidden scenario tool** (works since 7 Oct)
 
@@ -411,7 +411,7 @@ This is reference data: no tool and no cap checks distances.
 * `tokens.mode` is `unsigned` in the default config, with a loud warning at startup, so a fresh Twin accepts our own unsigned test tokens. Signed mode
   (Ed25519, Guardian's `g1` tokens) is built and tested: set `tokens.mode: signed` and `tokens.guardian_public_key` to Guardian's public key, and use it for
   any run with the real Guardian. `tokens.min_score` is empty because nobody has agreed a number.
-* `preview_required` is enforced (`actions.preview_enforced: true`). Previews are remembered in memory only, so a restart forgets them and the Brain just previews again. `actions.preview_valid_ticks: 60` was agreed on 16 Oct. Only the Brain may preview. Previews are not written to the run log (no new event type was agreed).
+* `preview_required` is enforced (`actions.preview_enforced: true`). Previews are remembered in memory only, so a restart forgets them and the Brain just previews again. `actions.preview_valid_ticks: 60` was agreed on 16 Oct. Only the Brain and the optional relay may preview. Previews are not written to the run log (no new event type was agreed).
 * The action cap is per request. The isolation and rollback pools are cumulative and hold until `release_device` or a new run.
 * `list_actions` shows both kinds of limit: `action_cap` on each action, and `isolation_caps` per domain (nodes, and the most that may be isolated or quarantined at once). The isolation numbers are the same as the pools in `get_containment_state`, which also shows how much is in use (16 Oct).
 * Used token ids are remembered until they expire, in memory only. A restart forgets them. A restarted Twin starts again at tick 0 with the SAME run id
