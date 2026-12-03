@@ -15,4 +15,6 @@ npm run dev            # hot reload on :5173, proxies /events and /api to a time
                        # (start one without a broker: python -m src.timeline.demo --port 8091)
 ```
 
-Keys on the screen: `M` switches map/timeline focus, `F` full screen, `Esc` closes the chain dialog.
+Keys on the screen: `M` switches map/timeline focus, `F` full screen, `P` presentation mode, `Esc` closes the chain dialog (or, with no dialog open, leaves presentation mode).
+
+`src/lib/` (utils, format, types, story) was missing from the first import into triplet-d (a Python `lib/` ignore rule in the old repo); it is restored from triplet-05 commit 0ad2dd7, together with that commit's map fix (sensor dots no longer cover the zone status; the City Brain hub gets its own band when the grid is full).

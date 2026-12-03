@@ -228,12 +228,23 @@ class DetectionService:
             return                                    # out of order: a newer one is already counted
         verdict = self.trust.get(sid, (None, None))[0]
         changed = st.update(float(msg["value"]), ts, msg.get("correlation_id"), self.scfg,
-                            learn=verdict != "rejected")
+                            learn=verdict != "rejected", peer=self._peer_median(st, ts))
         if changed:
             self.log.info("sensor_abnormal" if st.abnormal else "sensor_normal", sensor_id=sid,
                           zone_id=st.zone_id, value=st.last_value, z=round(st.z, 2),
                           correlation_id=msg.get("correlation_id"))
             self.check()
+
+    def _peer_median(self, st: SensorState, now: float) -> float | None:
+        """Median of the same sensor type in other zones (live, not abnormal), for sensor.peer_check."""
+        pc = self.scfg.get("peer_check") or {}
+        if st.type not in (pc.get("types") or []):
+            return None
+        stale_s = float(self.scfg["stale_s"])
+        peers = [s.last_value for s in self.sensors.values()
+                 if s.type == st.type and s.zone_id != st.zone_id and not s.abnormal
+                 and s.last_value is not None and not s.stale(now, stale_s)]
+        return statistics.median(peers) if len(peers) >= int(pc.get("min_peers", 3)) else None
 
     def on_call(self, msg: dict[str, Any]) -> None:
         if any(c.call_id == msg["call_id"] for c in self.calls):
@@ -310,8 +321,12 @@ class DetectionService:
                 if role == "primary" and factor == 1.0:
                     a.rejected.append(st.sensor_id)
                 return None
-            cap = float(comb["cap_alert"]) if st.alert_sustained(self.scfg) and factor == 1.0 \
-                else float(comb["cap_single"])
+            if st.alert_sustained(self.scfg) and factor == 1.0:
+                cap = float(comb["cap_alert"])
+            elif st.last_value is not None and st.at_alert(st.last_value):
+                cap = float(comb["cap_single"])
+            else:                                 # unusual for this sensor, but not at its alert level
+                cap = float(comb.get("cap_z_only", comb["cap_single"]))
             p = min(cap, float(rule["weight"]) * factor * st.strength(self.scfg) * w)
             desc = _reading_desc(st, rising=bool(rule.get("require_rising")) and st.rising(self.scfg))
             return Source(st.sensor_id, "reading", role, p,

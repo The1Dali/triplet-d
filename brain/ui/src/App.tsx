@@ -27,6 +27,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "p" || e.key === "P") setPresent((v) => !v);
+      // Esc leaves presentation mode, unless it is closing the chain dialog
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) setPresent(false);
       if (e.key === "f" || e.key === "F") {
         if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {});
       }

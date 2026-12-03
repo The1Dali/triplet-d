@@ -42,6 +42,8 @@ Common body fields: `id`, `timestamp` (ISO 8601 UTC, ms), `source` (`twin` / `gu
 
 Unknown extra fields are ignored. Guardian is considered offline after 30 s without a live verdict.
 
+**Sizes and optional fields.** A message may be at most 16 KB, except `twin/meta` (128 KB: a whole city, sent once and retained). An actuator in `twin/meta` may list `near`: the sensor ids at its own site. The effect check then watches only those sensors (two signals in one zone are never credited with each other's effect); without it, every sensor of the zone counts.
+
 **Sensor types the Brain understands** (the type names of `twin/meta`; others are stored and shown, but used by
 no incident rule; names are configuration in `config/detection.yaml` and `config/memory.yaml`):
 `water_level` (m), `air_quality` (ug/m3), `traffic_speed`, `traffic_density`, `traffic_flow`, `power_load` (kW),

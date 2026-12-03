@@ -172,7 +172,9 @@ class CityMap:
                 decl["alert"] = r.alert
             sensors.append(decl)
         actuators = [{"actuator_id": r.actuator_id, "type": r.type, "zone_id": r.zone_id,
-                      "controls": [r.zone_id], "actions": sorted(r.actions)} for r in self.actuators.values()]
+                      "controls": [r.zone_id], "actions": sorted(r.actions),
+                      "near": [s.sensor_id for dev, s in self.sensors.items() if dev.split(".", 1)[0] == r.node_id]}
+                     for r in self.actuators.values()]
         units = [{"unit_id": u.unit_id, "type": u.type, "home_zone": u.home_zone} for u in self.units.values()]
         return {"zones": list(self.zones.values()), "sensors": sensors, "actuators": actuators, "units": units}
 

@@ -178,6 +178,47 @@ class TimelineService:
                 return []
             return rows
 
+    def restore(self) -> int:
+        """After a restart, put the last shown rows of the newest run log back on the screen (buffer.restore).
+        Rows come back as they were shown, marked `restored`, renumbered after nothing; a system row says so.
+        Only the rows: incident panels and counters start again from the live messages."""
+        rc = self.cfg.get("buffer", {}).get("restore") or {}
+        if not rc.get("enabled", True):
+            return 0
+        now = self.clock()
+        files = [f for f in self.runlog.dir.glob("*.log") if f.is_file()]
+        files = [f for f in files if now - f.stat().st_mtime <= float(rc.get("max_age_s", 6 * 3600))]
+        if not files:
+            return 0
+        newest = max(files, key=lambda f: f.stat().st_mtime)
+        tail_bytes = int(rc.get("tail_mb", 8) * 1024 * 1024)
+        with open(newest, "rb") as fh:
+            size = fh.seek(0, 2)
+            fh.seek(max(0, size - tail_bytes))
+            raw = fh.read().decode("utf-8", errors="replace").splitlines()
+        if size > tail_bytes:
+            raw = raw[1:]                             # the first line is probably cut
+        keep = self._rows.maxlen or 2000
+        rows: list[dict[str, Any]] = []
+        for line in raw:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(rec, dict) and rec.get("shown") and isinstance(rec.get("text"), str):
+                rows.append({k: v for k, v in rec.items() if k not in ("body", "shown", "seq")})
+        rows = rows[-(keep - 1):]
+        with self._lock:
+            for r in rows:
+                self._seq += 1
+                self._rows.append({**r, "seq": self._seq, "restored": True})
+        if rows:
+            self._emit([self._row("BRAIN", "timeline_restored",
+                                  f"timeline restarted: {len(rows)} earlier rows restored from logs/timeline/{newest.name}",
+                                  level="info", now=now)])
+            self.log.info("timeline_restored", rows=len(rows), file=newest.name)
+        return len(rows)
+
     def recent(self, limit: int = 300, after: int = 0) -> list[dict[str, Any]]:
         with self._lock:
             rows = [r for r in self._rows if r["seq"] > after]
@@ -279,7 +320,9 @@ class TimelineService:
 
     def _dispatch(self, kind: str, v: dict[str, str], topic: str, b: dict[str, Any], signed: bool | None,
                   retained: bool, now: float) -> list[dict[str, Any]]:
-        ts = b.get("timestamp")
+        # a retained message (status, verdict, ack) is redelivered on every reconnect with the time it was
+        # first sent: stamping its row with that old time put it out of order, so it gets the time we got it
+        ts = None if retained else b.get("timestamp")
         R = lambda *a, **k: self._row(*a, ts=ts, topic=topic, signed=signed, now=now, **k)   # noqa: E731
 
         if kind == "internal.reading":

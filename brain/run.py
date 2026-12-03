@@ -145,6 +145,10 @@ def main() -> int:
     ap.add_argument("--without", help="comma-separated module names to leave out")
     args = ap.parse_args()
     cfg = config.load("launch")
+    if args.real_twin and not os.environ.get("BRAIN_CONFIG_OVERLAY"):
+        # every module started below reads the real-Twin tuning (detection, timeline map)
+        os.environ["BRAIN_CONFIG_OVERLAY"] = cfg.get("real_twin_overlay", "config/overlays/real-twin")
+        say(None, f"config overlay: {os.environ['BRAIN_CONFIG_OVERLAY']}")
 
     if os.name == "nt":
         os.system("")                                   # enable ANSI colours in the Windows console

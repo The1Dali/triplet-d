@@ -86,6 +86,8 @@ def test_meta_covers_the_real_city():
     assert ids["trf-01-signal"]["actions"] == ["normal", "priority"]
     assert ids["wat-01-valve"]["type"] == "valve" and ids["sh-03-grid"]["type"] == "power_grid"
     assert {u["type"] for u in meta["units"]} == {"ambulance", "fire_truck", "police"}
+    assert "trf-01-avg-speed" in ids["trf-01-signal"]["near"]                # own site, for the effect check
+    assert not any(s.startswith("trf-07") for s in ids["trf-01-signal"]["near"])
     assert all(u["home_zone"] == "centre" for u in meta["units"])          # EMG-05 is in the centre
 
 

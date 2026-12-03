@@ -54,7 +54,7 @@ sensors:
   avg_speed:        {type: traffic_speed,   unit: km/h,         scale: 1,    min: 0, max: 200}                 # 33-41
   vehicle_count:    {type: traffic_flow,    unit: vehicles/min, scale: 1,    min: 0, max: 500}                 # 34-58
   congestion_index: {type: traffic_density, unit: percent,      scale: 1,    min: 0, max: 100,   alert: 80}    # 20-47; 80 = the Twin team's jam level
-  load_kw:          {type: power_load,      unit: kW,           scale: 1,    min: 0, max: 5000}                # 370-548
+  load_kw:          {type: power_load,      unit: kW,           scale: 1,    min: 0, max: 5000,  alert: 900}   # calm 370-595; 900 = our guess, TO TUNE
   pm25:             {type: air_quality,     unit: ug/m3,        scale: 1,    min: 0, max: 1000,  alert: 150}   # 13-24
   co_ppm:           {type: co,              unit: ppm,          scale: 1,    min: 0, max: 1000}                # 0.7-1.6
   temperature_c:    {type: temperature,     unit: C,            scale: 1,    min: -20, max: 200}               # 18-23

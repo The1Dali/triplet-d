@@ -36,6 +36,7 @@ def main() -> None:
     service = TimelineService(hmac_keys=keys)
     if not keys:
         service.log.warning("timeline_no_hmac_keys", detail="signatures are not checked")
+    service.restore()                     # a restart keeps the screen's history (buffer.restore)
 
     broker = config.load("broker")
     client = BrainMqtt(broker["client_ids"]["default_prefix"] + "timeline", logger=service.log)

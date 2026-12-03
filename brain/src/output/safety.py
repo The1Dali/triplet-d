@@ -25,6 +25,7 @@ class Device:
     zone_id: str | None
     controls: list[str] = field(default_factory=list)
     actions: list[str] = field(default_factory=list)
+    near: list[str] = field(default_factory=list)   # sensors at the device's own site (effect check)
 
 
 @dataclass(slots=True)

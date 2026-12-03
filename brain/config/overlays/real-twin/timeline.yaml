@@ -1,0 +1,12 @@
+# Real-Twin overlay: merged on top of config/timeline.yaml. The real Twin's zones (twin bridge ids),
+# placed as on the Twin's own map (node centroids on its 1920x1080 canvas): port top-left, by the sea.
+# The mock zone-01..06 entries of the base file stay but match no zone, so they are ignored.
+map:
+  layout:
+    port: [0, 0]          # (361, 336)
+    centre: [1, 0]        # (951, 312)
+    north-hills: [2, 0]   # (1575, 260)
+    industrial: [0, 1]    # (310, 777)
+    old-town: [1, 1]      # (1002, 735)
+    university: [2, 1]    # (1549, 764)
+  sea: west

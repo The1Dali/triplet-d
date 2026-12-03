@@ -85,6 +85,13 @@ Limits, to agree with the other teams:
 - **Timestamps:** the Twin stamps readings with its simulated clock; the bridge restamps them when it relays them and
   keeps the Twin's time in `twin_time`.
 - **Ports:** the Twin dashboard and the Brain graph API both default to 8080. Start the Twin dashboard with `--port 8081`.
+- **Tuning:** `--real-twin` also loads `config/overlays/real-twin/` (unless `BRAIN_CONFIG_OVERLAY` is set). The real Twin's
+  sensors are much quieter than the mock's, so detection there needs a real change before a z-score counts (`min_dev_frac`),
+  compares traffic speed with the other zones so a jam already running when the Brain starts is not learned as normal
+  (`peer_check`), and never opens an incident on one unusual sensor below its alert level (`cap_z_only`). The mock keeps the
+  defaults. Tests: `tests/detection/test_real_twin_overlay.py` (each false incident of the live run, with and without the overlay).
+- **Effect check:** the bridge lists each actuator's own sensors (`near` in `twin/meta`), so a signal's effect is checked on
+  the speed at its own node, not on any speed sensor of the zone.
 
 ## Tests
 
@@ -378,7 +385,9 @@ Tests: `tests/output/`: each rule refuses its case and passes the valid one; sea
 
 ## Timeline module
 
-The demo screen (R3) and the run logs (R2). Run `python -m src.timeline`, then open `http://127.0.0.1:8090` in Chrome or Edge (F11, or F, for full screen). It is one self-contained page: no internet, no external file.
+The demo screen (R3) and the run logs (R2). Run `python -m src.timeline`, then open `http://127.0.0.1:8090` in Chrome or Edge (F11, or F, for full screen; P or the Present button for presentation mode, Esc leaves it). The page is a React app (sources in `ui/`, see `ui/README.md`); its build is committed in `src/timeline/static/`, so it needs no Node, no internet and no external file. Without that build the server falls back to the older single page `src/timeline/page.html`.
+
+**After a restart** the timeline puts the last rows of its newest log (`logs/timeline/`, written in the last 6 h) back on the screen, with one row saying how many were restored (`buffer.restore` in `config/timeline.yaml`). Incident panels and counters start again from the live messages. A retained message redelivered on reconnect (status, ack, verdict) is stamped with the time it was received, so it never lands out of order.
 
 **What it shows**, from its own MQTT client (`subscribe` in `config/timeline.yaml`):
 
@@ -393,7 +402,7 @@ Raw readings are not rows (200 msg/s): they feed the latest values and sparkline
 
 **Page layout.** Header: layer pills (TWIN, GUARDIAN, BRAIN, LLM: online / offline / degraded), a blinking SAFE MODE badge, the running scenario with its elapsed time and log file, a clock. Counter strip: messages/s, commands sent / acknowledged / refused / failed, alerts, rejected input, open incidents. Left (60 %): the live timeline, one row per event `HH:MM:SS.mmm  LAYER  text`, colour per layer; refusals, errors and alerts in red, safe mode and retries in amber, acks and confirmed effects in green; a lock mark when the HMAC was verified, a broken lock when it was wrong or missing. Rows of one chain (`correlation_id`) share the colour of their left bar. Hovering a row pauses the scroll and highlights its whole chain; clicking opens the chain (rows on screen, plus the graph's `GET /chain/{cid}` when it answers). Right: the city map, the open incidents (type, zone, confidence bar, severity, verified) and the last decision (actions, chosen proposal against the alternatives as score bars, explanation).
 
-**City map** (press **M** or the VIEW button: map focus, where the map takes the left of the screen and the timeline the right; remembered per screen). It is drawn from `twin/meta`, so another Twin's city is drawn without code changes. `config/timeline.yaml` → `map.layout` places the demo city's zones on a grid (`sea: west` draws the coast), and unlisted zones fill the free cells. The Brain sits in the free cell nearest the centre. It shows the city **as the Brain believes it**:
+**City map** (press **M** or the VIEW button: map focus, where the map takes the left of the screen and the timeline the right; remembered per screen). It is drawn from `twin/meta`, so another Twin's city is drawn without code changes. `config/timeline.yaml` → `map.layout` places the demo city's zones on a grid (`sea: west` draws the coast), and unlisted zones fill the free cells. With `--real-twin`, `config/overlays/real-twin/timeline.yaml` places the real Twin's six zones as on the Twin's own map. The Brain sits in the free cell nearest the centre. It shows the city **as the Brain believes it**:
 - **Water and smoke** rise inside a zone with its water-level and air readings, relative to the sensor's alert threshold. A reading Guardian rejected, or from a quarantined sensor, does not raise them (T5: the forged 1.8 m never floods the Port, and the value is marked *not believed*).
 - **Roads** link adjacent zones, coloured by traffic density (green, amber, red). A signal in `priority` lays an animated green corridor.
 - **Sensors** are dots coloured by Guardian's verdict (grey when Guardian is offline: nothing is being checked). A quarantined device gets a red mark.

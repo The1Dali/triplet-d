@@ -94,7 +94,9 @@ class Checker:
         match = self.router.match(topic)
         if match is None:
             raise Rejected("E_FORMAT", f"no route for topic {topic}")
-        if len(payload) > self.cfg["max_payload_bytes"]:
+        limit = self.cfg.get("max_meta_bytes", self.cfg["max_payload_bytes"]) if match.route.kind == "meta" \
+            else self.cfg["max_payload_bytes"]
+        if len(payload) > limit:
             raise Rejected("E_FORMAT", f"payload of {len(payload)} bytes over the limit")
         kind, source = match.route.kind, match.route.source
 
