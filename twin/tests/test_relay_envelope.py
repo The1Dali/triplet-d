@@ -6,6 +6,7 @@ stops reproducing it, a real Guardian would call every reading `hmac_invalid`.
 import json
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 
 import httpx2
 import pytest
@@ -20,8 +21,13 @@ CFG = load_relay_config()
 ZONES, _FINGERPRINT = node_zones(load_config())
 
 
+def stamp(tick, ms=71):
+    moment = datetime(2026, 10, 5, 8, 0, 0, tzinfo=timezone.utc) + timedelta(seconds=tick)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S") + f".{ms:03d}Z"
+
+
 def rd(tick, node, sensor, value, run="run-1", ms=71):
-    return {"run_id": run, "reading_id": f"rd{tick}-{node}.{sensor}", "tick": tick, "timestamp": f"2026-10-05T08:00:{tick:02d}.{ms:03d}Z",
+    return {"run_id": run, "reading_id": f"rd{tick}-{node}.{sensor}", "tick": tick, "timestamp": stamp(tick, ms),
             "node_id": node, "device_id": f"{node}.{sensor}", "sensor": sensor, "channel": None, "value": value, "unit": "x",
             "lat": 35.0, "lon": 9.0}
 
@@ -35,8 +41,12 @@ def water(tick, node="WAT-04", level=120.0, flow=2500.0, **kw):
     return [rd(tick, node, "water_level", level, **kw), rd(tick, node, "flow_rate", flow, **kw)]
 
 
-def builder():
-    return EnvelopeBuilder(CFG, KEY)
+EVERY_TICK = CFG.model_copy(update={"intervals_seconds": {"traffic_camera": 1, "water_level": 1, "flow_meter": 1}})
+
+
+def builder(cfg=EVERY_TICK):
+    """Most tests look at one tick at a time, so they send on every tick. The real intervals have their own tests."""
+    return EnvelopeBuilder(cfg, KEY)
 
 
 # ------------------------------------------------------------------ the signature
@@ -149,7 +159,6 @@ def test_a_tick_that_was_already_sent_is_not_sent_again():
     b = builder()
     assert len(b.build(traffic(5), ZONES)) == 1
     assert b.build(traffic(5), ZONES) == [] and b.skipped["already_sent"] == 1
-    assert b.build(traffic(4), ZONES) == []                         # an older tick is not a new reading either
     assert b.build(traffic(6), ZONES)[0]["sequence_no"] == 2
 
 
@@ -166,6 +175,41 @@ def test_a_new_twin_run_keeps_counting_up_and_flags_a_reset():
     [env] = b.build(traffic(0, run="run-2"), ZONES)                 # the Twin restarted: tick 0 again
     assert env["sequence_no"] == 3 and env["sequence_reset"] is True
     assert b.build(traffic(1, run="run-2"), ZONES)[0]["sequence_reset"] is False
+
+
+def test_a_twin_restart_with_the_same_run_id_is_not_mistaken_for_old_ticks():
+    """The Twin keeps its run id after a restart but starts at tick 0 again. Dropping everything until the tick
+    passed its old high mark would silence the relay for minutes."""
+    b = builder()
+    for t in (100, 101):
+        b.build(traffic(t), ZONES)
+    [env] = b.build(traffic(0), ZONES)                              # same run id, tick 0
+    assert env["sequence_no"] == 3 and env["sequence_reset"] is True
+    assert b.build(traffic(1), ZONES)[0]["sequence_reset"] is False
+
+
+# ------------------------------------------------------------------ the Guardian's intervals
+def test_each_sensor_is_sent_at_its_own_interval():
+    """Cameras every 10 s, water level and flow every 5 s (his card). Quicker would look like a flood to him."""
+    b = builder(CFG)
+    sent = {t: sorted(e["sensor_type"] for e in b.build(traffic(t) + water(t), ZONES)) for t in range(0, 11)}
+    assert sent[0] == ["flow_meter", "traffic_camera", "water_level"]
+    assert [t for t, kinds in sent.items() if "water_level" in kinds] == [0, 5, 10]
+    assert [t for t, kinds in sent.items() if "flow_meter" in kinds] == [0, 5, 10]
+    assert [t for t, kinds in sent.items() if "traffic_camera" in kinds] == [0, 10]
+
+
+def test_the_interval_is_in_seconds_of_twin_time_so_a_longer_tick_needs_fewer_ticks():
+    b = builder(CFG)
+    sent = [t for t in range(0, 9) if b.build(water(t), ZONES, tick_seconds=2.0)]       # 5 s at 2 s per tick: every 3rd tick
+    assert sent == [0, 3, 6]
+
+
+def test_a_tick_that_is_not_due_does_not_count_as_a_skip():
+    b = builder(CFG)
+    for t in range(0, 4):
+        b.build(water(t), ZONES)
+    assert b.skipped == {"no_value": 0, "unmapped_zone": 0, "already_sent": 0}
 
 
 # ------------------------------------------------------------------ zones
@@ -197,7 +241,8 @@ def test_the_guardians_address_is_a_setting_not_code():
 
 
 def good(**over):
-    raw = {"guardian": {"url": "http://g:1"}, "zones": {"port": "zone-07"},
+    raw = {"guardian": {"url": "http://g:1"}, "twin": {"url": "http://t:1"}, "server": {"host": "h", "port": 9}, "zones": {"port": "zone-07"},
+           "intervals_seconds": {"traffic_camera": 10, "water_level": 5, "flow_meter": 5},
            "sensor_ids": {"traffic_camera": "c-{node}", "water_level": "w-{node}", "flow_meter": "f-{node}"}}
     raw.update(over)
     return raw
@@ -207,7 +252,10 @@ def good(**over):
     {"sensor_ids": {"traffic_camera": "c", "water_level": "w-{node}", "flow_meter": "f-{node}"}},           # no {node}: all nodes one id
     {"sensor_ids": {"traffic_camera": "c-{node}", "water_level": "w-{node}"}},                             # a kind is missing
     {"sensor_ids": {"traffic_camera": "c-{node}", "water_level": "w-{node}", "flow_meter": "f-{node}", "x": "{node}"}},
-    {"zones": {}}, {"extra_line": 1}])
+    {"zones": {}}, {"extra_line": 1}, {"server": {"host": "h"}},
+    {"intervals_seconds": {"traffic_camera": 10, "water_level": 5}},                                       # a kind is missing
+    {"intervals_seconds": {"traffic_camera": 10, "water_level": 0, "flow_meter": 5}},                      # an interval of 0
+    {"sender": {"batch_max": 5000}}, {"server": {"port": 0}}])
 def test_a_wrong_settings_file_is_refused(bad):
     RelayConfig.model_validate(good())
     with pytest.raises(Exception):
@@ -215,7 +263,8 @@ def test_a_wrong_settings_file_is_refused(bad):
 
 
 def test_the_settings_file_can_be_pointed_elsewhere_and_a_missing_one_says_so(tmp_path, monkeypatch):
-    (tmp_path / "r.yaml").write_text("guardian: {url: 'http://other:9'}\nzones: {port: zone-07}\n"
+    (tmp_path / "r.yaml").write_text("guardian: {url: 'http://other:9'}\ntwin: {url: 'http://t:1'}\nserver: {host: h, port: 9}\nzones: {port: zone-07}\n"
+                                     "intervals_seconds: {traffic_camera: 10, water_level: 5, flow_meter: 5}\n"
                                      "sensor_ids: {traffic_camera: 'c-{node}', water_level: 'w-{node}', flow_meter: 'f-{node}'}\n", encoding="utf-8")
     monkeypatch.setenv("TWIN_RELAY_CONFIG", str(tmp_path / "r.yaml"))
     assert load_relay_config().guardian.url == "http://other:9"

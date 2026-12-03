@@ -4,7 +4,7 @@ The Twin is the simulated city: sensors that report readings, actuators that act
 the City Brain and the Guardian call. It runs on its own. This README only covers the Twin. How the three layers
 fit together will be in the root `INTEGRATION.md` (still a draft). What the Twin sends and receives is in `INTERFACE.md`.
 
-**Status (3 Dec 2026): 684 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller (plus an optional fourth, the `relay`, which exists only when `TWIN_KEY_RELAY` is set and may only read, preview and actuate), `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
+**Status (3 Dec 2026): 727 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller (plus an optional fourth, the `relay`, which exists only when `TWIN_KEY_RELAY` is set and may only read, preview and actuate), `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
 
 ## Run it
 
@@ -434,7 +434,15 @@ This is reference data: no tool and no cap checks distances.
 * **Log:** `run-logs/<run_id>.twin.jsonl`, merged into `logs/`. Fields: `run_id`, `event_id`, `timestamp`, `tick`, `layer`, `event_type`, `caused_by`, `data`.
 * **Implemented:** everything on the card, including the city graph (`get_city_graph`, `get_nearest_nodes`), which is our own extra (not required by the spec).
 * **Planned, not built:** two-step commit (`commit_action`) and `get_flagged_readings`. Telecom and Waste were cut on 2 Nov.
-* **Relay (bridge to the Guardian), built so far:** the optional `relay` caller and the readings translator (`src/twin/relay/`, settings in `config/relay.yaml`). The translator turns our readings into the Guardian's signed envelopes and reproduces the worked signature in his card (Interface Card 1.0). **Not built yet:** the program that sends them, the door that receives his commands, token signing and containment. Nothing here has been run against his Guardian code.
+* **Relay (bridge to the Guardian), built so far:** the optional `relay` caller, the readings translator and the sender (`src/twin/relay/`, settings in `config/relay.yaml`). The sender reads the Twin's latest readings, converts them into the Guardian's signed envelopes at his intervals (cameras 10 s, water level and flow 5 s) and pushes them to his `/v1/readings`; it reports on `/health` (port 8101). The translator reproduces the worked signature in his card (Interface Card 1.0). **Not built yet:** the door that receives his commands, token signing and containment. Tested against a STAND-IN of his reading door written from his card (`mocks/standin_guardian_door.py`), **never against his real Guardian code**.
+  Run it (a joint run needs the real-time clock):
+  ```
+  python -m twin.make_env --relay-only        # adds TWIN_KEY_RELAY to your .env, nothing else changes
+  # TWIN_HMAC_KEY and TWIN_API_KEY: agreed with the Guardian's owner, in the environment or twin/.env
+  TWIN_CLOCK_START=now python -m twin         # the Twin
+  python -m twin.relay                        # the relay
+  python mocks/standin_guardian_door.py --port 8100   # only when his Guardian is not running; prints verdicts marked stand_in
+  ```
 * **Final:** the dispatch place field is `destination`.
 
 ## Error codes and extra detail

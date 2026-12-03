@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 from datetime import datetime, timezone
 from typing import Any
 
@@ -59,7 +60,10 @@ class EnvelopeBuilder:
 
     `sequence_no` counts up by one per sensor from 1. The first envelope of a sensor after this builder started (or after
     the Twin began a new run) carries `sequence_reset: true`, the Guardian's rule for a restart. A tick that was already
-    sent is not sent again.
+    sent is not sent again, and a sensor is sent only as often as its interval in config/relay.yaml says.
+
+    A restarted Twin keeps its run id but starts again at tick 0. The builder sees the tick going backwards and treats
+    that like a new run: without this it would drop every reading until the tick passed its old high-water mark.
     """
 
     def __init__(self, config: RelayConfig, hmac_key: str):
@@ -68,18 +72,27 @@ class EnvelopeBuilder:
         self.cfg, self._key = config, hmac_key
         self._seq: dict[str, int] = {}
         self._last_tick: dict[str, int] = {}
+        self._batch_tick: int | None = None
         self._run_id: str | None = None
         self._reset_pending: set[str] = set()
         self._warned_zones: set[str] = set()
+        self._tick_seconds = 1.0
         self.skipped = {"no_value": 0, "unmapped_zone": 0, "already_sent": 0}      # counts for the relay's own log and /health
 
-    def build(self, readings: list[dict[str, Any]], zones: dict[str, str]) -> list[dict[str, Any]]:
+    def build(self, readings: list[dict[str, Any]], zones: dict[str, str], tick_seconds: float = 1.0) -> list[dict[str, Any]]:
         """`readings`: the `readings` list from get_readings (dicts with run_id, tick, timestamp, node_id, sensor, value).
-        `zones`: node id -> OUR zone name (see city.py: the relay builds the city itself and checks its fingerprint)."""
-        if readings and readings[0]["run_id"] != self._run_id:
+        `zones`: node id -> OUR zone name (see city.py: the relay builds the city itself and checks its fingerprint).
+        `tick_seconds`: simulated length of one tick (the batch says), to turn an interval in seconds into ticks."""
+        if not readings:
+            return []
+        batch_tick = max(r["tick"] for r in readings)
+        went_back = self._batch_tick is not None and batch_tick < self._batch_tick          # same run id, tick 0 again: a restart
+        if readings[0]["run_id"] != self._run_id or went_back:
             if self._run_id is not None:
                 self._reset_pending = set(self._seq)                  # a new run: every known sensor starts over
             self._run_id, self._last_tick = readings[0]["run_id"], {}
+        self._batch_tick = batch_tick
+        self._tick_seconds = tick_seconds
         by_node: dict[str, dict[str, dict[str, Any]]] = {}
         for r in readings:
             if r.get("channel") is None:
@@ -121,9 +134,13 @@ class EnvelopeBuilder:
     def _envelope(self, kind: str, node_id: str, zone: str, value: dict[str, Any], used: list[dict[str, Any]]) -> dict[str, Any] | None:
         sensor_id = self.cfg.sensor_ids[kind].format(node=node_id.lower())
         tick = max(r["tick"] for r in used)
-        if tick <= self._last_tick.get(sensor_id, -1):
-            self.skipped["already_sent"] += 1
-            return None
+        last = self._last_tick.get(sensor_id)
+        if last is not None:
+            if tick <= last:
+                self.skipped["already_sent"] += 1
+                return None
+            if tick - last < max(1, math.ceil(self.cfg.intervals_seconds[kind] / self._tick_seconds)):
+                return None                                          # not due yet: this is the normal rhythm, not a skip
         self._last_tick[sensor_id] = tick
         self._seq[sensor_id] = self._seq.get(sensor_id, 0) + 1
         reset = self._seq[sensor_id] == 1 or sensor_id in self._reset_pending

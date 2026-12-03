@@ -6,6 +6,27 @@ guardian:
   url: http://127.0.0.1:8100          # his base URL. Point at another Guardian by changing this line only.
   contract_version: "1.0"             # sent in every reading; he rejects any other value
 
+twin:
+  url: http://127.0.0.1:8000          # the Twin this relay reads from and (later) acts on. Same address as `server` in twin.yaml.
+
+# The relay's own small web server: /health now, and the door his Guardian sends commands to (POST /tools/{action}) later.
+# 8101 is the port his own Twin stand-in uses, so his default settings find us.
+server:
+  host: 127.0.0.1
+  port: 8101
+
+# How often a sensor is sent, in seconds of Twin time (his card, section 4.1: cameras 10, water level 5, flow 5).
+# Faster would look like a flood to his Guardian (`flood_dos`) and would not add information.
+intervals_seconds:
+  traffic_camera: 10
+  water_level: 5
+  flow_meter: 5
+
+sender:
+  poll_seconds: 0.5                   # how often the relay asks the Twin for the latest readings (real seconds)
+  batch_max: 500                      # envelopes per POST (his limit is 1000)
+  timeout_seconds: 5                  # give up on one request to his Guardian after this long
+
 # Our zone -> the Guardian's zone. PROVISIONAL: our city has six zones, his config knows other names
 # (zone-01..03, zone-dip-*, zone-07, zone-08, zone-12). Picked so every zone accepts water readings (his rule: level up to the
 # zone's maximum, and zone-01 and zone-02 allow none). Known cost: only zone-07 and zone-08 allow grid switching in his model,

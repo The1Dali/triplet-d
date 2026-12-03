@@ -20,10 +20,38 @@ class GuardianCfg(_Strict):
     contract_version: str = "1.0"
 
 
+class TwinCfg(_Strict):
+    url: str
+
+
+class ServerCfg(_Strict):
+    host: str
+    port: int = Field(ge=1, le=65535)
+
+
+class SenderCfg(_Strict):
+    poll_seconds: float = Field(default=0.5, gt=0)
+    batch_max: int = Field(default=500, ge=1, le=1000)         # the Guardian takes at most 1000 per request
+    timeout_seconds: float = Field(default=5.0, gt=0)
+
+
 class RelayConfig(_Strict):
     guardian: GuardianCfg
+    twin: TwinCfg
+    server: ServerCfg
     zones: dict[str, str] = Field(min_length=1)
     sensor_ids: dict[str, str]
+    intervals_seconds: dict[str, float]
+    sender: SenderCfg = SenderCfg()
+
+    @field_validator("intervals_seconds")
+    @classmethod
+    def _intervals(cls, value: dict[str, float]) -> dict[str, float]:
+        if set(value) != set(SENSOR_KINDS):
+            raise ValueError(f"intervals_seconds must name exactly {list(SENSOR_KINDS)}, got {sorted(value)}")
+        if any(v <= 0 for v in value.values()):
+            raise ValueError("every interval must be more than 0 seconds")
+        return value
 
     @field_validator("sensor_ids")
     @classmethod
