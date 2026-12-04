@@ -42,7 +42,7 @@ laptops connecting over the demo network); `--renew-certs` recreates the certifi
 | Input (front door) | `python -m src.input` | `src/input/` | `01-input` |
 | Detection (readings and calls -> incidents) | `python -m src.detection` | `src/detection/` | `02-graph` |
 | Case memory (fire or cooking? similar past cases) | `python -m src.memory` | `src/memory/` | `vector-storage/` |
-| Graph (city memory, context API on :8080) | `python -m src.graph` | `src/graph/` | `02-graph` |
+| Graph (city memory, context API on :8095) | `python -m src.graph` | `src/graph/` | `02-graph` |
 | LLM (local model, proposals) | `python -m src.llm` | `src/llm/` | `03-llm` |
 | Math (scoring + rule fallback, decisions) | `python -m src.scoring` | `src/scoring/`, `src/rules/` | `04-math-model` |
 | Mock LLM (no model needed) | `python -m mocks.mock_llm [scripted\|slow\|offline\|invalid]` | `mocks/mock_llm/` | `03-llm` |
@@ -84,7 +84,7 @@ Limits, to agree with the other teams:
   units per type and sets a dispatched unit free again after `units.busy_s`.
 - **Timestamps:** the Twin stamps readings with its simulated clock; the bridge restamps them when it relays them and
   keeps the Twin's time in `twin_time`.
-- **Ports:** the Twin dashboard and the Brain graph API both default to 8080. Start the Twin dashboard with `--port 8081`.
+- **Ports:** the Brain uses 8090 (timeline) and 8095 (graph API); the Twin uses 8000 (MCP) and 8080 (its dashboard), so both run side by side with their defaults.
 - **Tuning:** `--real-twin` also loads `config/overlays/real-twin/` (unless `BRAIN_CONFIG_OVERLAY` is set). The real Twin's
   sensors are much quieter than the mock's, so detection there needs a real change before a z-score counts (`min_dev_frac`),
   compares traffic speed with the other zones so a jam already running when the Brain starts is not learned as normal
@@ -296,7 +296,7 @@ outcome failed / refused, unit free again, severity up / new evidence type -> de
 
 The Brain's memory: the city map and every event, linked, in memory (stdlib only, no database server), with a small read-only HTTP API.
 
-**Consumes:** `brain/internal/meta`, `reading`, `call`, `trust/+`, `quarantine/+`, `ack`, `layer-status/+`, `incident`, `proposal`, `decision`, `outcome`. **Publishes:** nothing on MQTT; HTTP on `http.host:http.port` (`config/graph.yaml`, default `127.0.0.1:8080`, the `context.graph_url` of the LLM module).
+**Consumes:** `brain/internal/meta`, `reading`, `call`, `trust/+`, `quarantine/+`, `ack`, `layer-status/+`, `incident`, `proposal`, `decision`, `outcome`. **Publishes:** nothing on MQTT; HTTP on `http.host:http.port` (`config/graph.yaml`, default `127.0.0.1:8095`, the `context.graph_url` of the LLM module).
 
 | Nodes | Links |
 |---|---|

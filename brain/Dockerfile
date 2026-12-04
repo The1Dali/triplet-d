@@ -14,5 +14,5 @@ USER brain
 
 # Docker overlay: broker host = the compose service, Ollama on the host machine, servers on 0.0.0.0
 ENV BRAIN_CONFIG_OVERLAY=config/overlays/docker
-EXPOSE 8090 8080
+EXPOSE 8090 8095
 CMD ["python", "run.py", "--mocks"]

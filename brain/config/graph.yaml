@@ -2,7 +2,7 @@
 
 http:
   host: 127.0.0.1             # context API, on the Brain host only
-  port: 8080                  # config/llm.yaml context.graph_url points here
+  port: 8095                  # config/llm.yaml context.graph_url points here (not 8080: the Twin dashboard uses it)
 
 # Bounded memory: at most this many nodes per kind; the oldest is dropped (with its links).
 # City nodes (zone, sensor, actuator, unit) are never dropped.

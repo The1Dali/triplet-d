@@ -24,7 +24,7 @@ services:
       - ../logs:/app/logs                      # R2: one log file per scenario run
     ports:
       - "8090:8090"                            # live timeline (R3)
-      - "8080:8080"                            # graph context API
+      - "8095:8095"                            # graph context API
     extra_hosts:
       - "host.docker.internal:host-gateway"    # Ollama on the host
     restart: unless-stopped

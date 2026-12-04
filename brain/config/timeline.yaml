@@ -6,7 +6,7 @@ http:
   port: 8090
 
 graph:
-  url: http://127.0.0.1:8080   # graph API; the chain view asks GET {url}/chain/{correlation_id}
+  url: http://127.0.0.1:8095   # graph API; the chain view asks GET {url}/chain/{correlation_id}
   timeout_s: 1.5               # past this the page shows the locally grouped chain only
 
 logs:
