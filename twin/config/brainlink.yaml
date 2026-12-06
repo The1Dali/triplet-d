@@ -1,0 +1,39 @@
+# Brain link settings. Addresses and paths live HERE, never in code.
+# Built from the Brain's Interface Card R1. NOT yet run against the real Brain (no network code).
+# Key files hold the HMAC text (32 random bytes as hex, created by the Brain's tools/setup.py).
+# Copy the shared files from the Brain's owner into twin/secrets/ or change these paths; never commit them.
+
+broker:
+  host: 127.0.0.1
+  port: 8883
+  ca_file: secrets/ca.crt
+  username: twin
+  password_file: secrets/twin-password.txt
+
+keys:
+  twin_brain: secrets/keys/twin-brain.key
+  twin_guardian: secrets/keys/twin-guardian.key
+
+# The city's valve nodes are not announced to the Brain until the Brain team agrees the mapping.
+include_actuators: false
+
+# Our zone name -> how the Brain sees it. PROVISIONAL: the Brain learns these from twin/meta,
+# so every name here can change without touching code.
+zones:
+  port:        { id: port,        type: port,       exposure: high }
+  old_town:    { id: old-town,    type: commercial, exposure: medium }
+  centre:      { id: centre,      type: commercial, exposure: medium }
+  industrial:  { id: industrial,  type: industrial, exposure: medium }
+  north_hills: { id: north-hills, type: residential, exposure: low }
+  university:  { id: university,  type: education,  exposure: low }
+
+# Our sensor -> the Brain's sensor type, unit and announced range. PROVISIONAL and ours.
+# scale converts our reported value into the Brain's unit (water is cm on our side, m on its side).
+sensors:
+  water_level:   { type: water_level,   unit: m,            scale: 0.01, min: 0,   max: 5,    alert: 1.3 }
+  avg_speed:     { type: traffic_speed, unit: km/h,                    min: 0,   max: 200 }
+  vehicle_count: { type: traffic_flow,  unit: vehicles/min,            min: 0,   max: 300 }
+  load_kw:       { type: power_load,    unit: kW,                     min: 0,   max: 2000 }
+  pm25:          { type: air_quality,   unit: ug/m3,                   min: 0,   max: 1000, alert: 150 }
+  co_ppm:        { type: co,            unit: ppm,                     min: 0,   max: 1000 }
+  temperature_c: { type: temperature,   unit: C,                       min: -20, max: 200 }
