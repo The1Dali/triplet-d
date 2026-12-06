@@ -467,3 +467,14 @@ This is reference data: no tool and no cap checks distances.
 * Log timeline links: a verdict's `caused_by` is the `reading_id`, Guardian's approval has `data.token_id`, the Brain's decision has `data.idempotency_key`. The `wall` field is the real time of an event.
 
 **Planned (from the old card):** undo and emergency events with a transcript (neither built; `congestion_index` is built since 23 Oct).
+
+## Brain link (optional)
+
+Sends the Twin's readings to the City Brain's broker (MQTT over TLS, sealed envelopes). Nothing in the Twin needs it; the Twin and the relay run without it.
+
+1. Copy by hand from the Brain's `secrets/` folder into `twin/secrets/` (git-ignored, never commit): `ca.crt`, `twin-password.txt`, `keys/twin-brain.key`, `keys/twin-guardian.key`. Paths and the broker address are in `config/brainlink.yaml`.
+2. Install the one extra package: `python -m pip install -r requirements-brainlink.txt`.
+3. Start the Twin on the live clock: `TWIN_CLOCK_START=now python -m twin`. The link refuses to start otherwise, because the Brain refuses readings older than 10 s.
+4. From `twin/`, with `TWIN_KEY_CITY_BRAIN` in the environment or in `.env`: `python -m twin.brainlink`. It prints one status line every 10 s and says "offline" to the Brain on Ctrl+C.
+
+What is sent: water level, average speed, vehicle count, load, PM2.5, CO and temperature, with provisional limits that are ours (`config/brainlink.yaml`). Not sent: congestion index, flow rate, voltage, calls, units free, and no valves (`include_actuators: false`), so the Brain cannot act on the Twin through this link yet.

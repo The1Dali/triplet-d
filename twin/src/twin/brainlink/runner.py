@@ -239,6 +239,14 @@ class LinkRunner:
         low, high = self._observed.get(sensor_type, (value, value))
         self._observed[sensor_type] = (min(low, value), max(high, value))
 
+    def forget_city(self) -> None:
+        """The broker connection was made again: send the city once more before the next reading.
+
+        A broker that restarted keeps nothing, so without this the Brain would receive readings
+        for sensors it never heard of (E_UNKNOWN_ID).
+        """
+        self._city_published = False
+
     # ------------------------------------------------------------------ the loop
     async def run_forever(self, poll_seconds: float = 1.0) -> None:
         """Poll forever. Reader errors are retried with a growing wait; only ClockNotLive stops."""

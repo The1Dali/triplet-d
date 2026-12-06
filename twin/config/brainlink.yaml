@@ -1,5 +1,5 @@
 # Brain link settings. Addresses and paths live HERE, never in code.
-# Built from the Brain's Interface Card R1. NOT yet run against the real Brain (no network code).
+# Built from the Brain's Interface Card R1. The network code is written but NOT yet run against the real Brain.
 # Key files hold the HMAC text (32 random bytes as hex, created by the Brain's tools/setup.py).
 # Copy the shared files from the Brain's owner into twin/secrets/ or change these paths; never commit them.
 
@@ -9,6 +9,14 @@ broker:
   ca_file: secrets/ca.crt
   username: twin
   password_file: secrets/twin-password.txt
+  client_id: twin-link        # the mock Twin uses twin-mock; two clients with one id kick each other off
+  keepalive_s: 30
+  reconnect_min_s: 1
+  reconnect_max_s: 30
+
+# The Twin we read from. Same address as `server` in twin.yaml.
+twin:
+  url: http://127.0.0.1:8000
 
 keys:
   twin_brain: secrets/keys/twin-brain.key

@@ -252,3 +252,16 @@ async def test_run_forever_retries_a_reader_error_with_a_growing_wait(monkeypatc
         await runner.run_forever(0.01)
 
     assert waits == [1.0, 0.01] and len(publisher.messages) == 2
+
+
+# ------------------------------------------------------------------ the broker connection was made again
+async def test_forget_city_sends_the_city_once_more_before_the_next_reading():
+    publisher = RecordingPublisher()
+    reader = FakeReader([batch([reading(tick=10)]), batch([reading(tick=11)])])
+    runner = make_runner(reader, publisher)
+    await runner.run_once()
+    runner.forget_city()
+    await runner.run_once()
+    topics = [message.topic for message in publisher.messages]
+    assert topics == ["twin/meta", "city/port/sensor/water_level/wat-02-water-level",
+                      "twin/meta", "city/port/sensor/water_level/wat-02-water-level"]

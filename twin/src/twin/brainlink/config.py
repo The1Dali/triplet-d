@@ -28,6 +28,20 @@ class BrokerCfg(_Strict):
     ca_file: str
     username: str
     password_file: str
+    client_id: str = "twin-link"             # not the mock Twin's "twin-mock": a repeated id makes the broker drop the older client
+    keepalive_s: int = Field(default=30, ge=1)           # the Brain's own value (brain/config/broker.yaml)
+    reconnect_min_s: float = Field(default=1.0, gt=0)    # wait before the first reconnect attempt
+    reconnect_max_s: float = Field(default=30.0, gt=0)   # the wait grows up to this
+
+    @model_validator(mode="after")
+    def _check_waits(self):
+        if self.reconnect_min_s > self.reconnect_max_s:
+            raise ValueError("reconnect_min_s is greater than reconnect_max_s")
+        return self
+
+
+class TwinCfg(_Strict):
+    url: str = "http://127.0.0.1:8000"       # the Twin we read from (same address as `server` in twin.yaml)
 
 
 class KeysCfg(_Strict):
@@ -59,6 +73,7 @@ class SensorCfg(_Strict):
 
 class BrainlinkConfig(_Strict):
     broker: BrokerCfg
+    twin: TwinCfg = TwinCfg()
     keys: KeysCfg
     include_actuators: bool = False
     clock_tolerance_s: float = Field(default=2.0, ge=0)
