@@ -72,10 +72,24 @@ def test_a_missing_tag_or_a_missing_layer_is_an_auth_error():
     '{"v": 1, "body": "{}", "hmac": 5}',
     '{"v": 1, "body": "{}", "hmacs": "aa"}',
     '{"v": 1, "body": "{}", "hmacs": {"brain": 5}}',
-    '{"v": 1, "body": "not json", "hmac": "aa"}',
-    '{"v": 1, "body": "[1, 2]", "hmac": "aa"}',
 ])
 def test_malformed_envelopes_are_format_errors(payload):
     with pytest.raises(EnvelopeError) as error:
         open_envelope(payload, b"key", "brain")
     assert error.value.code == "E_FORMAT"
+
+@pytest.mark.parametrize("body", ["not json", "[1, 2]"])
+def test_a_signed_body_that_is_not_a_json_object_is_a_format_error(body):
+    from twin.brainlink.seal import sign
+    payload = json.dumps({"v": 1, "body": body, "hmac": sign(body, b"key")})
+    with pytest.raises(EnvelopeError) as error:
+        open_envelope(payload, b"key", "brain")
+    assert error.value.code == "E_FORMAT"
+
+
+@pytest.mark.parametrize("body", ["not json", "[1, 2]"])
+def test_the_same_bodies_with_a_wrong_tag_are_an_auth_error(body):
+    payload = json.dumps({"v": 1, "body": body, "hmac": "aa"})
+    with pytest.raises(EnvelopeError) as error:
+        open_envelope(payload, b"key", "brain")
+    assert error.value.code == "E_AUTH"
