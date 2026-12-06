@@ -17,6 +17,11 @@ keys:
 # The city's valve nodes are not announced to the Brain until the Brain team agrees the mapping.
 include_actuators: false
 
+# A reading whose timestamp is further than this from our wall clock means the Twin is not
+# running on the live clock, and nothing from that batch is sent. The first batch then stops
+# the link with: start the Twin with TWIN_CLOCK_START=now.
+clock_tolerance_s: 2
+
 # Our zone name -> how the Brain sees it. PROVISIONAL: the Brain learns these from twin/meta,
 # so every name here can change without touching code.
 zones:

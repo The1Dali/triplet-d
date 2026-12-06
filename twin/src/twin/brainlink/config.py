@@ -61,6 +61,7 @@ class BrainlinkConfig(_Strict):
     broker: BrokerCfg
     keys: KeysCfg
     include_actuators: bool = False
+    clock_tolerance_s: float = Field(default=2.0, ge=0)
     zones: dict[str, ZoneCfg] = Field(min_length=1)
     sensors: dict[str, SensorCfg] = Field(min_length=1)
 
