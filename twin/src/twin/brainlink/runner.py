@@ -5,9 +5,12 @@ a reader with ``async readings()`` (the relay's TwinReader) and a publisher with
 ``async publish(Message)``. The loop itself knows nothing about MQTT.
 
 Order matters. The Brain first learns the city from one retained ``twin/meta``; only then
-does it receive readings. Every batch is checked against our wall clock before anything is
-sent: a Twin started on its fixed demonstration clock would otherwise send readings that the
-Brain must refuse as stale. On the first batch that check stops the link with a clear message.
+does it receive readings. A batch is checked against our wall clock: when more than half of its
+readings are off the clock, the Twin is not on the live clock and nothing from that batch is sent.
+On the first such batch the link stops with a clear message; on a later one it logs a warning and
+carries on. A batch with only a few late readings is sent in full: late readings keep their own
+timestamp and reading id, so the Brain can refuse them and show them on its timeline. Each late
+reading is sent once per device.
 
 A publisher error is counted, never fatal: the rest of the batch and the next poll continue.
 A reader error is retried with a growing wait by ``run_forever``; only ``ClockNotLive`` stops it.
@@ -101,7 +104,9 @@ class LinkRunner:
         self._counter = 0
         self._seq: dict[str, int] = {}
         self._last_tick: dict[str, int] = {}
+        self._last_late_key: dict[Any, Any] = {}
         self._sent = 0
+        self._late_sent = 0
         self._city_published = False
         self._stale_blocked = 0
         self._publish_errors = 0
@@ -118,6 +123,7 @@ class LinkRunner:
             "city_published": self._city_published,
             "last_tick": self._last_batch_tick,
             "stale_blocked": self._stale_blocked,
+            "late_sent": self._late_sent,
             "publish_errors": self._publish_errors,
             "observed_range": {kind: {"min": low, "max": high} for kind, (low, high) in self._observed.items()},
         }
@@ -144,10 +150,14 @@ class LinkRunner:
         if tick is not None:
             self._last_batch_tick = tick
 
-        if self._batch_is_stale(readings):
+        tolerance = float(getattr(self.cfg, "clock_tolerance_s", 2.0))
+        current = _seconds(self._now())
+        late = [self._is_late(reading, current, tolerance) for reading in readings]
+        if sum(late) * 2 > len(readings):                    # more than half: the Twin is not on the live clock
             self._stale_blocked += 1
             if self._first_batch:
                 raise ClockNotLive("Start the Twin with TWIN_CLOCK_START=now")
+            log.warning("Brain link skipped a stale batch: more than half its readings are off the live clock")
             return 0
         self._first_batch = False
 
@@ -157,22 +167,23 @@ class LinkRunner:
                 return 0
 
         sent = 0
-        for reading in readings:
-            if await self._send_reading(reading):
+        for reading, is_late in zip(readings, late):
+            if await self._send_reading(reading, late=is_late):
                 sent += 1
         return sent
 
     # ------------------------------------------------------------------ pieces of one batch
-    def _batch_is_stale(self, readings: list[Mapping[str, Any]]) -> bool:
-        if not readings:
-            return False
-        tolerance = float(getattr(self.cfg, "clock_tolerance_s", 2.0))
-        current = _seconds(self._now())
-        for reading in readings:
-            moment = _timestamp(reading.get("timestamp"))
-            if moment is not None and abs(moment - current) > tolerance:
-                return True
-        return False
+    @staticmethod
+    def _is_late(reading: Mapping[str, Any], current: float, tolerance: float) -> bool:
+        moment = _timestamp(reading.get("timestamp"))        # an unreadable timestamp is not late
+        return moment is not None and abs(moment - current) > tolerance
+
+    @staticmethod
+    def _late_key(reading: Mapping[str, Any]) -> Any:
+        reading_id = reading.get("reading_id")
+        if reading_id is not None:
+            return ("reading_id", reading_id)
+        return ("tick", reading.get("tick"), reading.get("timestamp"))
 
     async def _publish_city(self, readings: list[Mapping[str, Any]]) -> None:
         zones = sorted({zone for zone in self.node_zones.values() if isinstance(zone, str)})
@@ -187,12 +198,16 @@ class LinkRunner:
         body = city_message(zones, sensors, [], self.cfg, self._next_id(), timestamp)
         self._city_published = await self._publish(Message("twin/meta", seal_multi(body, self.keys), 1, True))
 
-    async def _send_reading(self, reading: Mapping[str, Any]) -> bool:
+    async def _send_reading(self, reading: Mapping[str, Any], late: bool = False) -> bool:
         device = reading.get("device_id")
         if device is None:
             device = (reading.get("node_id"), reading.get("sensor"), reading.get("channel"))
         tick = reading.get("tick")
-        if tick is not None and device is not None:
+        late_key = self._late_key(reading) if late else None
+        if late:
+            if self._last_late_key.get(device) == late_key:  # this late reading was already sent
+                return False
+        elif tick is not None and device is not None:
             last = self._last_tick.get(device)
             if last is not None and tick <= last:            # already sent, or an older tick
                 return False
@@ -210,7 +225,10 @@ class LinkRunner:
         sent = await self._publish(Message(topic, seal_multi(body, self.keys), 0, False))
         if sent:
             self._sent += 1
-            if tick is not None and device is not None:
+            if late:
+                self._late_sent += 1
+                self._last_late_key[device] = late_key
+            elif tick is not None and device is not None:
                 self._last_tick[device] = tick
         return sent
 

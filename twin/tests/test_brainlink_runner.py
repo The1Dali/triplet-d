@@ -5,6 +5,7 @@ the live-clock guard, skipped readings, publisher failures and the observed rang
 no broker, no real Twin.
 """
 import asyncio
+import logging
 from datetime import datetime, timezone
 
 import pytest
@@ -190,6 +191,176 @@ async def test_a_later_stale_batch_sends_nothing_but_does_not_stop_the_link():
     before = len(publisher.messages)
     assert await runner.run_once() == 0
     assert len(publisher.messages) == before and runner.stats()["stale_blocked"] == 1
+
+
+# ------------------------------------------------------------------ late readings inside a passing batch
+async def test_a_batch_with_one_late_reading_is_sent_in_full_with_its_own_timestamp_and_id():
+    publisher = RecordingPublisher()
+    reader = FakeReader([
+        batch([reading(tick=10)]),
+        batch([
+            reading(tick=11, node="WAT-02", device="WAT-02.water_level"),
+            reading(tick=11, node="WAT-03", device="WAT-03.water_level"),
+            reading(tick=11, node="WAT-02", sensor="avg_speed", device="WAT-02.avg_speed"),
+            reading(tick=5, node="WAT-02", device="WAT-02.water_level", when=NOW - 30),
+        ]),
+    ])
+    runner = make_runner(reader, publisher)
+
+    assert await runner.run_once() == 1
+    assert await runner.run_once() == 4
+
+    bodies = [body_of(message) for message in sent_readings(publisher)]
+    late = [body for body in bodies if body["correlation_id"] == "rd-5-WAT-02.water_level"]
+    assert len(late) == 1
+    assert late[0]["timestamp"] == iso(NOW - 30)
+    assert runner.stats()["late_sent"] == 1
+    assert runner.stats()["stale_blocked"] == 0
+
+
+async def test_the_same_late_reading_is_not_sent_again_on_the_next_poll():
+    late = reading(tick=5, node="WAT-02", device="WAT-02.water_level", when=NOW - 30)
+    fresh = reading(tick=11, node="WAT-03", device="WAT-03.water_level")
+    reader = FakeReader([batch([reading(tick=10)]), batch([fresh, late]), batch([fresh, late])])
+    publisher = RecordingPublisher()
+    runner = make_runner(reader, publisher)
+
+    assert await runner.run_once() == 1
+    assert await runner.run_once() == 2
+    assert await runner.run_once() == 0
+    assert runner.stats()["late_sent"] == 1
+    assert len(sent_readings(publisher)) == 3
+
+
+async def test_a_different_late_reading_id_for_the_same_device_is_sent():
+    late = reading(tick=5, node="WAT-02", device="WAT-02.water_level", when=NOW - 30)
+    other = dict(late, reading_id="rd-late-other")
+    fresh = reading(tick=11, node="WAT-03", device="WAT-03.water_level")
+    reader = FakeReader([batch([reading(tick=10)]), batch([fresh, late]), batch([fresh, other])])
+    publisher = RecordingPublisher()
+    runner = make_runner(reader, publisher)
+
+    assert await runner.run_once() == 1
+    assert await runner.run_once() == 2
+    assert await runner.run_once() == 1
+    assert runner.stats()["late_sent"] == 2
+
+
+async def test_a_later_batch_with_more_than_half_late_sends_nothing_and_warns_once(caplog):
+    caplog.set_level(logging.WARNING, logger="twin.brainlink")
+    stale = [
+        reading(tick=11, node="WAT-02", device="WAT-02.water_level", when=NOW - 30),
+        reading(tick=11, node="WAT-03", device="WAT-03.water_level", when=NOW - 30),
+        reading(tick=11, node="WAT-02", sensor="avg_speed", device="WAT-02.avg_speed", when=NOW - 30),
+        reading(tick=12, node="WAT-03", sensor="avg_speed", device="WAT-03.avg_speed"),
+    ]
+    publisher = RecordingPublisher()
+    runner = make_runner(FakeReader([batch([reading(tick=10)]), batch(stale, tick=12)]), publisher)
+
+    assert await runner.run_once() == 1
+    before = len(publisher.messages)
+    assert await runner.run_once() == 0
+    assert len(publisher.messages) == before
+    assert runner.stats()["stale_blocked"] == 1
+    assert runner.stats()["late_sent"] == 0
+    assert len([record for record in caplog.records if record.levelno == logging.WARNING]) == 1
+
+
+async def test_a_first_batch_where_every_reading_is_late_stops_the_link():
+    readings = [
+        reading(tick=11, node="WAT-02", device="WAT-02.water_level", when=NOW - 30),
+        reading(tick=11, node="WAT-03", device="WAT-03.water_level", when=NOW - 30),
+    ]
+    publisher = RecordingPublisher()
+    runner = make_runner(FakeReader([batch(readings)]), publisher)
+
+    with pytest.raises(ClockNotLive, match="TWIN_CLOCK_START=now"):
+        await runner.run_once()
+    assert publisher.messages == []
+    assert runner.stats()["stale_blocked"] == 1
+
+
+async def test_a_first_batch_with_one_late_reading_is_sent_in_full():
+    readings = [
+        reading(tick=11, node="WAT-02", device="WAT-02.water_level"),
+        reading(tick=11, node="WAT-03", device="WAT-03.water_level"),
+        reading(tick=11, node="WAT-02", sensor="avg_speed", device="WAT-02.avg_speed"),
+        reading(tick=5, node="WAT-03", sensor="avg_speed", device="WAT-03.avg_speed", when=NOW - 30),
+    ]
+    publisher = RecordingPublisher()
+    runner = make_runner(FakeReader([batch(readings)]), publisher)
+
+    assert await runner.run_once() == 4
+    assert runner.stats()["late_sent"] == 1
+    assert runner.stats()["stale_blocked"] == 0
+    assert len(sent_readings(publisher)) == 4
+
+
+async def test_the_city_after_forget_declares_the_sensor_of_a_late_reading():
+    publisher = RecordingPublisher()
+    reader = FakeReader([
+        batch([reading(tick=10)]),
+        batch([
+            reading(tick=11, node="WAT-02", device="WAT-02.water_level"),
+            reading(tick=5, node="WAT-03", sensor="avg_speed", device="WAT-03.avg_speed", when=NOW - 30),
+        ]),
+    ])
+    runner = make_runner(reader, publisher)
+
+    await runner.run_once()
+    runner.forget_city()
+    await runner.run_once()
+
+    cities = [message for message in publisher.messages if message.topic == "twin/meta"]
+    assert len(cities) == 2
+    sensor_ids = [sensor["sensor_id"] for sensor in body_of(cities[-1])["sensors"]]
+    assert "wat-03-avg-speed" in sensor_ids
+    assert runner.stats()["late_sent"] == 1
+
+
+async def test_a_late_reading_does_not_raise_the_devices_last_tick():
+    publisher = RecordingPublisher()
+    reader = FakeReader([
+        batch([reading(tick=10, node="WAT-02", device="WAT-02.water_level")]),
+        batch([
+            reading(tick=15, node="WAT-02", device="WAT-02.water_level", when=NOW - 30),
+            reading(tick=15, node="WAT-03", device="WAT-03.water_level"),
+        ], tick=15),
+        batch([reading(tick=12, node="WAT-02", device="WAT-02.water_level")], tick=16),
+    ])
+    runner = make_runner(reader, publisher)
+
+    assert await runner.run_once() == 1
+    assert await runner.run_once() == 2
+    assert await runner.run_once() == 1
+    assert any(body_of(message)["correlation_id"] == "rd-12-WAT-02.water_level"
+               for message in sent_readings(publisher))
+    assert runner.stats()["late_sent"] == 1
+
+
+async def test_a_late_reading_without_a_reading_id_is_sent_once_by_tick_and_timestamp():
+    late = reading(tick=5, node="WAT-02", device="WAT-02.water_level", when=NOW - 30)
+    late.pop("reading_id")
+    fresh = reading(tick=11, node="WAT-03", device="WAT-03.water_level")
+    reader = FakeReader([batch([reading(tick=10)]), batch([fresh, late]), batch([fresh, dict(late)])])
+    publisher = RecordingPublisher()
+    runner = make_runner(reader, publisher)
+
+    assert await runner.run_once() == 1
+    assert await runner.run_once() == 2
+    assert await runner.run_once() == 0
+    assert runner.stats()["late_sent"] == 1
+
+
+async def test_a_timestamp_that_cannot_be_read_is_not_late():
+    bad = reading(tick=11)
+    bad["timestamp"] = "not-a-time"
+    publisher = RecordingPublisher()
+    runner = make_runner(FakeReader([batch([bad])]), publisher)
+
+    assert await runner.run_once() == 1
+    assert runner.stats()["late_sent"] == 0
+    assert runner.stats()["stale_blocked"] == 0
 
 
 # ------------------------------------------------------------------ skipped readings and failures

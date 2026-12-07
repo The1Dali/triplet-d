@@ -51,6 +51,7 @@ def status_line(stats: Mapping[str, Any], connected: bool) -> str:
     skipped = {reason: count for reason, count in stats["skipped"].items() if count}
     return (f"Brain link: {'connected' if connected else 'DOWN'} | sent {stats['sent']} | "
             f"skipped {skipped or 0} | stale blocked {stats['stale_blocked']} | "
+            f"late sent {stats['late_sent']} | "
             f"publish errors {stats['publish_errors']} | last tick {stats['last_tick']} | "
             f"observed {stats['observed_range'] or '-'}")
 
