@@ -1,4 +1,4 @@
-# Twin: Interface Card (v15, 3 Dec 2026)
+# Twin: Interface Card (v15, 6 Dec 2026)
 
 The Twin is the simulated city: it sends readings and receives actuator commands. It calls no other layer. **Tested with: Python 3.12.14 and `mcp` 2.3.0.**
 
