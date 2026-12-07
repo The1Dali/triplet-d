@@ -63,6 +63,17 @@ def test_a_traffic_sensor_keeps_its_scale_and_uses_the_brains_type():
     assert ID_PATTERN.fullmatch(body["sensor_id"])
 
 
+def test_congestion_index_becomes_traffic_density_on_the_brains_topic():
+    translate.reset_skipped()
+    topic, body = reading_message(reading("congestion_index", 47.3, node="TRF-01", unit="percent"),
+                                  "centre", CFG, 4, "twin-4")
+    assert topic == "city/centre/sensor/traffic_density/trf-01-congestion-index"
+    assert body["type"] == "traffic_density"
+    assert body["value"] == 47.3
+    assert body["unit"] == "percent"
+    assert not translate.SKIPPED
+
+
 def test_zero_is_a_real_value_not_a_null():
     topic, body = reading_message(reading("vehicle_count", 0, node="TRF-01", unit="cars/min"),
                                   "centre", CFG, 1, "twin-1")
@@ -94,6 +105,12 @@ def test_an_unknown_sensor_is_skipped_and_counted():
     assert translate.SKIPPED["unknown_sensor"] == 1
 
 
+def test_a_sensor_name_not_in_the_table_is_still_skipped_and_counted():
+    translate.reset_skipped()
+    assert reading_message(reading("vibration", 1.0, unit="mm/s"), "port", CFG, 1, "twin-1") is None
+    assert translate.SKIPPED["unknown_sensor"] == 1
+
+
 def test_an_unknown_zone_is_skipped_and_counted():
     translate.reset_skipped()
     assert reading_message(reading(), "moon", CFG, 1, "twin-1") is None
@@ -122,6 +139,20 @@ def test_city_message_declares_zones_and_sensors_but_no_actuators_by_default():
     ]
     assert body["units"] == []
     assert "actuators" not in body
+
+
+def test_city_message_declares_congestion_index_as_traffic_density_with_the_jam_alert():
+    body = city_message(["centre"], [SensorFact("TRF-01", "centre", "congestion_index")],
+                        [], CFG, "twin-000007", TIMESTAMP)
+    assert body["sensors"] == [{
+        "sensor_id": "trf-01-congestion-index",
+        "zone_id": "centre",
+        "type": "traffic_density",
+        "unit": "percent",
+        "min": 0.0,
+        "max": 100.0,
+        "alert": 80.0,
+    }]
 
 
 def test_city_message_announces_a_valve_only_when_actuators_are_switched_on():
