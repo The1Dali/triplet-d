@@ -313,6 +313,7 @@ class Secrets(BaseSettings):
     city_brain: SecretStr = Field(min_length=8)
     guardian: SecretStr = Field(min_length=8)
     scenario: SecretStr = Field(min_length=8)
+    relay: SecretStr | None = Field(default=None, min_length=8)    # optional: only set when a bridge acts for the Guardian
 
 
 # The fake development keys written in .env.example. The repo is public, so everybody knows them.
@@ -371,6 +372,8 @@ def load_settings(config_path: Path | str | None = None) -> Settings:
         ) from None
     values = [secrets.city_brain.get_secret_value(), secrets.guardian.get_secret_value(),
               secrets.scenario.get_secret_value()]
-    if len(set(values)) != 3:
-        raise ConfigError("The three keys must be different from each other.")
+    if secrets.relay is not None:
+        values.append(secrets.relay.get_secret_value())
+    if len(set(values)) != len(values):
+        raise ConfigError(f"The {len(values)} keys must be different from each other.")
     return Settings(config=config, secrets=secrets)

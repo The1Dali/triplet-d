@@ -4,7 +4,7 @@ The Twin is the simulated city: sensors that report readings, actuators that act
 the City Brain and the Guardian call. It runs on its own. This README only covers the Twin. How the three layers
 fit together will be in the root `INTEGRATION.md` (still a draft). What the Twin sends and receives is in `INTERFACE.md`.
 
-**Status (28 Nov 2026): 597 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller, `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
+**Status (6 Dec 2026): 727 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller (plus an optional fourth, the `relay`, which exists only when `TWIN_KEY_RELAY` is set and may only read, preview and actuate), `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
 
 ## Run it
 
@@ -79,7 +79,7 @@ python mocks/example_client.py --key $K --tool actuate --args "{\"action\":\"set
   request gives back the first answer with `"replayed": true` (this is what a retry looks like).
 * Good things to show: no token (`TOKEN_MISSING`), same token twice (`TOKEN_REUSED`), a token for 10 % used on 40 % (`TOKEN_MISMATCH`),
   three valves in one request (`CAP_EXCEEDED`, the cap for water is 2), a valve at 150 (`INVALID_PARAMS`, this one fails as an error, not a rejection).
-* Try the same call with Guardian's key: `FORBIDDEN: 'guardian' may not call actuate`. Only the Brain asks for actions, Guardian only approves them.
+* Try the same call with Guardian's key: `FORBIDDEN: 'guardian' may not call actuate`. Only the Brain (and the optional relay) asks for actions, Guardian only approves them.
 
 **The hidden scenario tool** (works since 7 Oct)
 
@@ -411,7 +411,7 @@ This is reference data: no tool and no cap checks distances.
 * `tokens.mode` is `unsigned` in the default config, with a loud warning at startup, so a fresh Twin accepts our own unsigned test tokens. Signed mode
   (Ed25519, Guardian's `g1` tokens) is built and tested: set `tokens.mode: signed` and `tokens.guardian_public_key` to Guardian's public key, and use it for
   any run with the real Guardian. `tokens.min_score` is empty because nobody has agreed a number.
-* `preview_required` is enforced (`actions.preview_enforced: true`). Previews are remembered in memory only, so a restart forgets them and the Brain just previews again. `actions.preview_valid_ticks: 60` was agreed on 16 Oct. Only the Brain may preview. Previews are not written to the run log (no new event type was agreed).
+* `preview_required` is enforced (`actions.preview_enforced: true`). Previews are remembered in memory only, so a restart forgets them and the Brain just previews again. `actions.preview_valid_ticks: 60` was agreed on 16 Oct. Only the Brain and the optional relay may preview. Previews are not written to the run log (no new event type was agreed).
 * The action cap is per request. The isolation and rollback pools are cumulative and hold until `release_device` or a new run.
 * `list_actions` shows both kinds of limit: `action_cap` on each action, and `isolation_caps` per domain (nodes, and the most that may be isolated or quarantined at once). The isolation numbers are the same as the pools in `get_containment_state`, which also shows how much is in use (16 Oct).
 * Used token ids are remembered until they expire, in memory only. A restart forgets them. A restarted Twin starts again at tick 0 with the SAME run id
@@ -434,6 +434,15 @@ This is reference data: no tool and no cap checks distances.
 * **Log:** `run-logs/<run_id>.twin.jsonl`, merged into `logs/`. Fields: `run_id`, `event_id`, `timestamp`, `tick`, `layer`, `event_type`, `caused_by`, `data`.
 * **Implemented:** everything on the card, including the city graph (`get_city_graph`, `get_nearest_nodes`), which is our own extra (not required by the spec).
 * **Planned, not built:** two-step commit (`commit_action`) and `get_flagged_readings`. Telecom and Waste were cut on 2 Nov.
+* **Relay (bridge to the Guardian), built so far:** the optional `relay` caller, the readings translator and the sender (`src/twin/relay/`, settings in `config/relay.yaml`). The sender reads the Twin's latest readings, converts them into the Guardian's signed envelopes at his intervals (cameras 10 s, water level and flow 5 s) and pushes them to his `/v1/readings`; it reports on `/health` (port 8101). The translator reproduces the worked signature in his card (Interface Card 1.0). **Not built yet:** the door that receives his commands, token signing and containment. Tested against a STAND-IN of his reading door written from his card (`mocks/standin_guardian_door.py`), **never against his real Guardian code**.
+  Run it (a joint run needs the real-time clock):
+  ```
+  python -m twin.make_env --relay-only        # adds TWIN_KEY_RELAY to your .env, nothing else changes
+  # TWIN_HMAC_KEY and TWIN_API_KEY: agreed with the Guardian's owner, in the environment or twin/.env
+  TWIN_CLOCK_START=now python -m twin         # the Twin
+  python -m twin.relay                        # the relay
+  python mocks/standin_guardian_door.py --port 8100   # only when his Guardian is not running; prints verdicts marked stand_in
+  ```
 * **Final:** the dispatch place field is `destination`.
 
 ## Error codes and extra detail
@@ -458,3 +467,14 @@ This is reference data: no tool and no cap checks distances.
 * Log timeline links: a verdict's `caused_by` is the `reading_id`, Guardian's approval has `data.token_id`, the Brain's decision has `data.idempotency_key`. The `wall` field is the real time of an event.
 
 **Planned (from the old card):** undo and emergency events with a transcript (neither built; `congestion_index` is built since 23 Oct).
+
+## Brain link (optional)
+
+Sends the Twin's readings to the City Brain's broker (MQTT over TLS, sealed envelopes). Nothing in the Twin needs it; the Twin and the relay run without it.
+
+1. Copy by hand from the Brain's `secrets/` folder into `twin/secrets/` (git-ignored, never commit): `ca.crt`, `twin-password.txt`, `keys/twin-brain.key`, `keys/twin-guardian.key`. Paths and the broker address are in `config/brainlink.yaml`.
+2. Install the one extra package: `python -m pip install -r requirements-brainlink.txt`.
+3. Start the Twin on the live clock: `TWIN_CLOCK_START=now python -m twin`. The link refuses to start otherwise, because the Brain refuses readings older than 10 s.
+4. From `twin/`, with `TWIN_KEY_CITY_BRAIN` in the environment or in `.env`: `python -m twin.brainlink`. It prints one status line every 10 s and says "offline" to the Brain on Ctrl+C.
+
+What is sent: water level, average speed, vehicle count, load, PM2.5, CO and temperature, with provisional limits that are ours (`config/brainlink.yaml`). Not sent: congestion index, flow rate, voltage, calls, units free, and no valves (`include_actuators: false`), so the Brain cannot act on the Twin through this link yet.
