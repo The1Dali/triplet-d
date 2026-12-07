@@ -1,0 +1,6 @@
+{"ts": "2026-12-07T12:00:32.021Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 384, "rejected": 0, "msgs_per_s": 12.8, "avg_ms": 0.166, "replay_cache": 774}
+{"ts": "2026-12-07T12:00:43.272Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": null}
+{"ts": "2026-12-07T12:00:43.273Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tw-1796644843216-0", "summary": "city description: 6 zones, 64 sensors, 0 actuators, 0 units"}
+{"ts": "2026-12-07T12:01:02.026Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 1602, "rejected": 0, "msgs_per_s": 53.4, "avg_ms": 0.104, "replay_cache": 1992}
+{"ts": "2026-12-07T12:01:04.450Z", "level": "WARNING", "module": "input", "event": "message_rejected", "code": "E_UNKNOWN_ID", "topic": "twin/actuator/trf-04-signal", "message_id": "tb1796644849-000001", "correlation_id": "tb1796644849-000001", "detail": "actuator trf-04-signal not declared"}
+{"ts": "2026-12-07T12:01:14.245Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}

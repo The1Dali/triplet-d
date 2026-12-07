@@ -1,0 +1,27 @@
+[1] calm city, 60 s (2026-12-07T11:29:17.997Z)
+PASS  calm: no incident: none
+PASS  calm: no command: none
+PASS  calm: no rejected input: 0 rejected
+[2] fake_reading WAT-01.water_level = 180 cm for 45 ticks (2026-12-07T11:30:18.083Z)
+PASS  fake water: no flood incident: none
+PASS  fake water: no valve command: none
+      (wat-01-water-level marked abnormal 1x; mock Guardian verdicts decide trust)
+[3] stuck_sensor TRF-03.avg_speed for 60 ticks (2026-12-07T11:31:23.234Z)
+PASS  stuck speed: no incident: none
+PASS  stuck speed: no rejected input: 0 rejected
+[4] replay_exact PWR-03.load_kw, lag 30 ticks, for 30 ticks (2026-12-07T11:32:28.354Z)
+PASS  replay: no incident: none
+PASS  replay: no rejected input: 0 rejected
+[5] real_jam TRF-01, hold 90 ticks (2026-12-07T11:33:08.449Z)
+PASS  jam: traffic_jam opened in industrial: [('traffic_jam', 'industrial', 'trf-01-avg-speed abnormal (8.9 km/h, z 14.3), sudden drop; trf-01-congestion-index at aler'), ('traffic_jam', 'port', 'trf-04-avg-speed abnormal (26.5 km/h, z 4.1); trf-04-congestion-index abnormal (46.9 perce')]
+PASS  jam: signal priority sent: [('trf-01-signal', 'priority'), ('trf-07-signal', 'priority'), ('trf-04-signal', 'priority')]
+PASS  jam: commands acknowledged by the Twin: [('trf-01-signal', 'priority'), ('trf-07-signal', 'priority'), ('trf-04-signal', 'priority')]
+PASS  jam: effect confirmed on the signal's own sensor: [('trf-01-signal', 'trf-01-avg-speed'), ('trf-07-signal', 'trf-07-avg-speed'), ('trf-04-signal', 'trf-04-avg-speed')]
+      (waiting for the jam to end)
+[6] Twin stopped for 15 s, then started again (2026-12-07T11:35:08.615Z)
+PASS  twin down: Brain sees twin offline: 1 offline status
+PASS  twin back: Brain sees twin online: 1 online status
+PASS  twin back: bridge reloaded the city: 1 city_loaded
+PASS  twin back: readings accepted, none rejected: 0 rejected
+      input_stats since restart: []
+17/17 checks passed

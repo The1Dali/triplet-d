@@ -1,0 +1,163 @@
+2026-12-07 12:41:15,234 INFO twin.brainlink.mqtt: connected to the Brain broker at 127.0.0.1:8883
+Brain link: connected | sent 704 | skipped {'channel': 540, 'unknown_sensor': 580} | stale blocked 0 | publish errors 0 | last tick 24 | observed {'air_quality': {'min': 9.8, 'max': 25.3}, 'co': {'min': 0.52, 'max': 1.65}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 370.0, 'max': 580.0}, 'water_level': {'min': 0.357, 'max': 0.473}, 'traffic_flow': {'min': 32.0, 'max': 61.0}, 'traffic_speed': {'min': 30.9, 'max': 43.2}}
+Brain link: connected | sent 1280 | skipped {'channel': 1053, 'unknown_sensor': 1131} | stale blocked 0 | publish errors 0 | last tick 33 | observed {'air_quality': {'min': 9.8, 'max': 25.3}, 'co': {'min': 0.52, 'max': 1.72}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 370.0, 'max': 580.0}, 'water_level': {'min': 0.357, 'max': 0.476}, 'traffic_flow': {'min': 32.0, 'max': 61.0}, 'traffic_speed': {'min': 30.9, 'max': 43.5}}
+Brain link: connected | sent 1920 | skipped {'channel': 1566, 'unknown_sensor': 1682} | stale blocked 0 | publish errors 0 | last tick 43 | observed {'air_quality': {'min': 9.8, 'max': 25.5}, 'co': {'min': 0.51, 'max': 1.72}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 370.0, 'max': 580.0}, 'water_level': {'min': 0.357, 'max': 0.476}, 'traffic_flow': {'min': 30.0, 'max': 61.0}, 'traffic_speed': {'min': 30.6, 'max': 43.5}}
+Brain link: connected | sent 2560 | skipped {'channel': 2079, 'unknown_sensor': 2233} | stale blocked 0 | publish errors 0 | last tick 53 | observed {'air_quality': {'min': 9.8, 'max': 25.8}, 'co': {'min': 0.49, 'max': 1.81}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 370.0, 'max': 580.0}, 'water_level': {'min': 0.357, 'max': 0.476}, 'traffic_flow': {'min': 28.0, 'max': 61.0}, 'traffic_speed': {'min': 30.6, 'max': 44.6}}
+Brain link: connected | sent 3200 | skipped {'channel': 2592, 'unknown_sensor': 2784} | stale blocked 0 | publish errors 0 | last tick 63 | observed {'air_quality': {'min': 8.7, 'max': 25.8}, 'co': {'min': 0.49, 'max': 1.81}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 370.0, 'max': 580.0}, 'water_level': {'min': 0.357, 'max': 0.476}, 'traffic_flow': {'min': 28.0, 'max': 61.0}, 'traffic_speed': {'min': 29.5, 'max': 45.6}}
+Brain link: connected | sent 3840 | skipped {'channel': 3105, 'unknown_sensor': 3335} | stale blocked 0 | publish errors 0 | last tick 73 | observed {'air_quality': {'min': 8.7, 'max': 25.8}, 'co': {'min': 0.49, 'max': 1.81}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 361.0, 'max': 580.0}, 'water_level': {'min': 0.357, 'max': 0.476}, 'traffic_flow': {'min': 27.0, 'max': 61.0}, 'traffic_speed': {'min': 29.5, 'max': 45.6}}
+Brain link: connected | sent 4480 | skipped {'channel': 3618, 'unknown_sensor': 3886} | stale blocked 0 | publish errors 0 | last tick 83 | observed {'air_quality': {'min': 8.7, 'max': 25.8}, 'co': {'min': 0.49, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 361.0, 'max': 580.0}, 'water_level': {'min': 0.354, 'max': 0.476}, 'traffic_flow': {'min': 25.0, 'max': 61.0}, 'traffic_speed': {'min': 29.5, 'max': 45.6}}
+Brain link: connected | sent 5120 | skipped {'channel': 4131, 'unknown_sensor': 4437} | stale blocked 0 | publish errors 0 | last tick 93 | observed {'air_quality': {'min': 8.7, 'max': 26.4}, 'co': {'min': 0.41, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 345.0, 'max': 580.0}, 'water_level': {'min': 0.354, 'max': 0.476}, 'traffic_flow': {'min': 25.0, 'max': 61.0}, 'traffic_speed': {'min': 29.5, 'max': 45.7}}
+Brain link: connected | sent 5760 | skipped {'channel': 4644, 'unknown_sensor': 4988} | stale blocked 0 | publish errors 0 | last tick 103 | observed {'air_quality': {'min': 8.7, 'max': 26.4}, 'co': {'min': 0.41, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 339.0, 'max': 580.0}, 'water_level': {'min': 0.353, 'max': 0.476}, 'traffic_flow': {'min': 24.0, 'max': 61.0}, 'traffic_speed': {'min': 29.3, 'max': 45.7}}
+Brain link: connected | sent 6400 | skipped {'channel': 5157, 'unknown_sensor': 5539} | stale blocked 0 | publish errors 0 | last tick 113 | observed {'air_quality': {'min': 8.7, 'max': 26.4}, 'co': {'min': 0.41, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 339.0, 'max': 580.0}, 'water_level': {'min': 0.345, 'max': 0.477}, 'traffic_flow': {'min': 20.0, 'max': 61.0}, 'traffic_speed': {'min': 29.3, 'max': 45.7}}
+Brain link: connected | sent 7040 | skipped {'channel': 5670, 'unknown_sensor': 6090} | stale blocked 0 | publish errors 0 | last tick 123 | observed {'air_quality': {'min': 8.7, 'max': 26.4}, 'co': {'min': 0.41, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 334.0, 'max': 580.0}, 'water_level': {'min': 0.345, 'max': 0.477}, 'traffic_flow': {'min': 20.0, 'max': 61.0}, 'traffic_speed': {'min': 29.3, 'max': 45.7}}
+Brain link: connected | sent 7744 | skipped {'channel': 6183, 'unknown_sensor': 6641} | stale blocked 0 | publish errors 0 | last tick 134 | observed {'air_quality': {'min': 8.7, 'max': 26.4}, 'co': {'min': 0.41, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 334.0, 'max': 580.0}, 'water_level': {'min': 0.337, 'max': 1.8}, 'traffic_flow': {'min': 20.0, 'max': 61.0}, 'traffic_speed': {'min': 29.3, 'max': 45.7}}
+Brain link: connected | sent 8320 | skipped {'channel': 6669, 'unknown_sensor': 7163} | stale blocked 0 | publish errors 0 | last tick 143 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.41, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 332.0, 'max': 582.0}, 'water_level': {'min': 0.337, 'max': 1.8}, 'traffic_flow': {'min': 19.0, 'max': 61.0}, 'traffic_speed': {'min': 29.3, 'max': 45.7}}
+Brain link: connected | sent 8960 | skipped {'channel': 7182, 'unknown_sensor': 7714} | stale blocked 0 | publish errors 0 | last tick 153 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.41, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 332.0, 'max': 582.0}, 'water_level': {'min': 0.331, 'max': 1.8}, 'traffic_flow': {'min': 17.0, 'max': 61.0}, 'traffic_speed': {'min': 29.0, 'max': 46.6}}
+Brain link: connected | sent 9664 | skipped {'channel': 7695, 'unknown_sensor': 8265} | stale blocked 0 | publish errors 0 | last tick 164 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 321.0, 'max': 582.0}, 'water_level': {'min': 0.326, 'max': 1.8}, 'traffic_flow': {'min': 17.0, 'max': 61.0}, 'traffic_speed': {'min': 29.0, 'max': 46.6}}
+Brain link: connected | sent 10240 | skipped {'channel': 8181, 'unknown_sensor': 8787} | stale blocked 0 | publish errors 0 | last tick 173 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 310.0, 'max': 584.0}, 'water_level': {'min': 0.322, 'max': 1.8}, 'traffic_flow': {'min': 17.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 10880 | skipped {'channel': 8694, 'unknown_sensor': 9338} | stale blocked 0 | publish errors 0 | last tick 183 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 306.0, 'max': 590.0}, 'water_level': {'min': 0.322, 'max': 1.8}, 'traffic_flow': {'min': 15.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 11584 | skipped {'channel': 9207, 'unknown_sensor': 9889} | stale blocked 0 | publish errors 0 | last tick 194 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 303.0, 'max': 590.0}, 'water_level': {'min': 0.322, 'max': 1.8}, 'traffic_flow': {'min': 15.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 12160 | skipped {'channel': 9693, 'unknown_sensor': 10411} | stale blocked 0 | publish errors 0 | last tick 203 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 303.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 15.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 12800 | skipped {'channel': 10206, 'unknown_sensor': 10962} | stale blocked 0 | publish errors 0 | last tick 213 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 13440 | skipped {'channel': 10692, 'unknown_sensor': 11484} | stale blocked 0 | publish errors 0 | last tick 223 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 14080 | skipped {'channel': 11205, 'unknown_sensor': 12035} | stale blocked 0 | publish errors 0 | last tick 233 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 14784 | skipped {'channel': 11718, 'unknown_sensor': 12586} | stale blocked 0 | publish errors 0 | last tick 244 | observed {'air_quality': {'min': 8.7, 'max': 26.8}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 15360 | skipped {'channel': 12204, 'unknown_sensor': 13108} | stale blocked 0 | publish errors 0 | last tick 253 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 15808 | skipped {'channel': 12555, 'unknown_sensor': 13485} | stale blocked 6 | publish errors 0 | last tick 264 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 15808 | skipped {'channel': 12555, 'unknown_sensor': 13485} | stale blocked 24 | publish errors 0 | last tick 273 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 15808 | skipped {'channel': 12555, 'unknown_sensor': 13485} | stale blocked 43 | publish errors 0 | last tick 283 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 16000 | skipped {'channel': 12717, 'unknown_sensor': 13659} | stale blocked 56 | publish errors 0 | last tick 293 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 16640 | skipped {'channel': 13203, 'unknown_sensor': 14181} | stale blocked 56 | publish errors 0 | last tick 303 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 62.0}, 'traffic_speed': {'min': 28.2, 'max': 47.5}}
+Brain link: connected | sent 17280 | skipped {'channel': 13716, 'unknown_sensor': 14732} | stale blocked 56 | publish errors 0 | last tick 313 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 6.6, 'max': 47.5}}
+Brain link: connected | sent 17920 | skipped {'channel': 14202, 'unknown_sensor': 15254} | stale blocked 56 | publish errors 0 | last tick 323 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.5, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.9, 'max': 47.5}}
+Brain link: connected | sent 18560 | skipped {'channel': 14715, 'unknown_sensor': 15805} | stale blocked 56 | publish errors 0 | last tick 333 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.4, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.8, 'max': 47.5}}
+Brain link: connected | sent 19264 | skipped {'channel': 15228, 'unknown_sensor': 16356} | stale blocked 56 | publish errors 0 | last tick 344 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.3, 'max': 23.3}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.8, 'max': 47.5}}
+Brain link: connected | sent 19840 | skipped {'channel': 15714, 'unknown_sensor': 16878} | stale blocked 56 | publish errors 0 | last tick 353 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 17.2, 'max': 23.5}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.8, 'max': 47.5}}
+Brain link: connected | sent 20480 | skipped {'channel': 16227, 'unknown_sensor': 17429} | stale blocked 56 | publish errors 0 | last tick 363 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 16.9, 'max': 23.6}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.312, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.1, 'max': 47.5}}
+Brain link: connected | sent 21184 | skipped {'channel': 16740, 'unknown_sensor': 17980} | stale blocked 56 | publish errors 0 | last tick 374 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 16.6, 'max': 23.7}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.305, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.1, 'max': 47.5}}
+Brain link: connected | sent 21760 | skipped {'channel': 17226, 'unknown_sensor': 18502} | stale blocked 56 | publish errors 0 | last tick 383 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 16.6, 'max': 23.7}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.305, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.1, 'max': 47.5}}
+Brain link: connected | sent 22400 | skipped {'channel': 17739, 'unknown_sensor': 19053} | stale blocked 56 | publish errors 0 | last tick 393 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 16.6, 'max': 24.0}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.302, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.1, 'max': 47.5}}
+Brain link: connected | sent 23104 | skipped {'channel': 18252, 'unknown_sensor': 19604} | stale blocked 56 | publish errors 0 | last tick 404 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 16.6, 'max': 24.1}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.3, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.1, 'max': 47.5}}
+Brain link: connected | sent 23680 | skipped {'channel': 18738, 'unknown_sensor': 20126} | stale blocked 56 | publish errors 0 | last tick 413 | observed {'air_quality': {'min': 8.7, 'max': 27.3}, 'co': {'min': 0.39, 'max': 1.85}, 'temperature': {'min': 16.6, 'max': 24.1}, 'power_load': {'min': 297.0, 'max': 590.0}, 'water_level': {'min': 0.3, 'max': 1.8}, 'traffic_flow': {'min': 14.0, 'max': 125.0}, 'traffic_speed': {'min': 5.1, 'max': 47.5}}
+2026-12-07 12:48:02,808 WARNING twin.brainlink.mqtt: disconnected from the Brain broker (Normal disconnection)
+  + Exception Group Traceback (most recent call last):
+  |   File "<frozen runpy>", line 198, in _run_module_as_main
+  |   File "<frozen runpy>", line 88, in _run_code
+  |   File "<pr8-copy>/twin/src/twin/brainlink/__main__.py", line 119, in <module>
+  |     raise SystemExit(main())
+  |                      ^^^^^^
+  |   File "<pr8-copy>/twin/src/twin/brainlink/__main__.py", line 109, in main
+  |     asyncio.run(run(cfg, keys, twin_key, zones, fingerprint))
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/asyncio/runners.py", line 195, in run
+  |     return runner.run(main)
+  |            ^^^^^^^^^^^^^^^^
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/asyncio/runners.py", line 118, in run
+  |     return self._loop.run_until_complete(task)
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+  |     return future.result()
+  |            ^^^^^^^^^^^^^^^
+  |   File "<pr8-copy>/twin/src/twin/brainlink/__main__.py", line 76, in run
+  |     async with AsyncExitStack() as stack:
+  |                ^^^^^^^^^^^^^^^^
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 754, in __aexit__
+  |     raise exc_details[1]
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 737, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "<pr8-copy>/twin/src/twin/relay/twin_reader.py", line 38, in __aexit__
+  |     await self._stack.aclose()
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 696, in aclose
+  |     await self.__aexit__(None, None, None)
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 754, in __aexit__
+  |     raise exc_details[1]
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 737, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/mcp/client/client.py", line 480, in __aexit__
+  |     await self._exit_stack.__aexit__(exc_type, exc_val, exc_tb)
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 754, in __aexit__
+  |     raise exc_details[1]
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 737, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 217, in __aexit__
+  |     await anext(self.gen)
+  |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_transports/default.py", line 95, in map_httpcore_exceptions
+    |     yield
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_transports/default.py", line 393, in handle_async_request
+    |     resp = await self._pool.handle_async_request(req)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 251, in handle_async_request
+    |     raise exc from None
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 233, in handle_async_request
+    |     response = await connection.handle_async_request(pool_request.request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 96, in handle_async_request
+    |     raise exc
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 76, in handle_async_request
+    |     stream = await self._connect(request)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 119, in _connect
+    |     stream = await self._network_backend.connect_tcp(**kwargs)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_backends/auto.py", line 32, in connect_tcp
+    |     return await self._backend.connect_tcp(
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_backends/anyio.py", line 118, in connect_tcp
+    |     with map_exceptions(exc_map):
+    |          ^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 158, in __exit__
+    |     self.gen.throw(value)
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpcore2/_exceptions.py", line 16, in map_exceptions
+    |     raise to_exc(exc) from exc
+    | httpcore2.ConnectError: All connection attempts failed
+    | 
+    | The above exception was the direct cause of the following exception:
+    | 
+    | Traceback (most recent call last):
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/anyio/_core/_tasks.py", line 327, in _run_coro
+    |     retval = await self._coro
+    |              ^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 355, in _run_request_post
+    |     await post_fn()
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 662, in handle_request_async
+    |     await self._handle_post_request(ctx)
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 370, in _handle_post_request
+    |     async with stream_within_origin(
+    |                ^^^^^^^^^^^^^^^^^^^^^
+    |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+    |     return await anext(self.gen)
+    |            ^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/mcp/shared/_httpx_utils.py", line 131, in stream_within_origin
+    |     response = await client.send(request, stream=True, follow_redirects=False)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_client.py", line 1818, in send
+    |     response = await self._send_handling_auth(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_client.py", line 1846, in _send_handling_auth
+    |     response = await self._send_handling_redirects(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_client.py", line 1881, in _send_handling_redirects
+    |     response = await self._send_single_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_client.py", line 1915, in _send_single_request
+    |     response = await transport.handle_async_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_transports/default.py", line 392, in handle_async_request
+    |     with map_httpcore_exceptions():
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "<home>/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 158, in __exit__
+    |     self.gen.throw(value)
+    |   File "<pr8-copy>/twin/.venv/lib/python3.12/site-packages/httpx2/_transports/default.py", line 112, in map_httpcore_exceptions
+    |     raise mapped_exc(message) from exc
+    | httpx2.ConnectError: All connection attempts failed
+    +------------------------------------

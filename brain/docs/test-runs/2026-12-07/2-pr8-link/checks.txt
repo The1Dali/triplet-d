@@ -1,0 +1,28 @@
+[1] calm city, 60 s (2026-12-07T11:42:11.628Z)
+PASS  calm: no incident: none
+PASS  calm: no command: none
+PASS  calm: no rejected input: 0 rejected
+[2] fake_reading WAT-01.water_level = 180 cm for 45 ticks (2026-12-07T11:43:11.714Z)
+PASS  fake water: no flood incident: none
+PASS  fake water: no valve command: none
+      (wat-01-water-level marked abnormal 1x; mock Guardian verdicts decide trust)
+[3] stuck_sensor TRF-03.avg_speed for 60 ticks (2026-12-07T11:44:16.858Z)
+PASS  stuck speed: no incident: none
+PASS  stuck speed: no rejected input: 0 rejected
+[4] replay_exact PWR-03.load_kw, lag 30 ticks, for 30 ticks (2026-12-07T11:45:21.997Z)
+PASS  replay: no incident: none
+PASS  replay: no rejected input: 0 rejected
+[5] real_jam TRF-01, hold 90 ticks (2026-12-07T11:46:02.097Z)
+FAIL  jam: traffic_jam opened in industrial: none
+      sensors abnormal: ['trf-01-avg-speed', 'trf-04-avg-speed']
+      decisions: []  commands: none
+      (waiting for the jam to end)
+[6] Twin stopped for 15 s, then started again (2026-12-07T11:48:02.260Z)
+PASS  twin down: Brain sees twin offline: 1 offline status
+FAIL  twin back: Brain sees twin online: 0 online status
+FAIL  twin back: Brain got the city again: 0 city_description_loaded
+PASS  twin back: readings accepted, none rejected: 0 rejected
+      input_stats since restart: [(384, 0)]
+[7] PR #8 link stopped (2026-12-07T11:49:02.352Z)
+FAIL  link stopped: Brain sees twin offline: 0 offline status
+11/15 checks passed

@@ -1,0 +1,28 @@
+{"ts": "2026-12-07T11:41:01.806Z", "level": "INFO", "module": "input", "event": "input_started", "subscriptions": ["twin/meta", "city/+/sensor/+/+", "city/+/call", "twin/actuator/+", "twin/unit/+", "guardian/verdict/+", "guardian/quarantine/+", "twin/status", "guardian/status"]}
+{"ts": "2026-12-07T11:41:01.849Z", "level": "INFO", "module": "input", "event": "mqtt_connected", "host": "127.0.0.1", "subscriptions": 9}
+{"ts": "2026-12-07T11:41:01.851Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tb1796642949-032287", "summary": "city description: 6 zones, 93 sensors, 14 actuators, 6 units"}
+{"ts": "2026-12-07T11:41:01.862Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "wat-01-water-level", "state": "released", "reason": "consistent_again", "correlation_id": "gd1796642948-002238"}
+{"ts": "2026-12-07T11:41:01.863Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-07T11:41:01.863Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "guardian", "status": "online", "reason": null}
+{"ts": "2026-12-07T11:41:15.235Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": null}
+{"ts": "2026-12-07T11:41:15.236Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tw-1796643675178-0", "summary": "city description: 6 zones, 64 sensors, 0 actuators, 0 units"}
+{"ts": "2026-12-07T11:41:31.810Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 1452, "rejected": 0, "msgs_per_s": 48.4, "avg_ms": 0.089, "replay_cache": 1452}
+{"ts": "2026-12-07T11:42:01.814Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2305, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.096, "replay_cache": 3757}
+{"ts": "2026-12-07T11:42:31.818Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2304, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.099, "replay_cache": 4673}
+{"ts": "2026-12-07T11:43:01.822Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2304, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.102, "replay_cache": 4672}
+{"ts": "2026-12-07T11:43:12.530Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "wat-01-water-level", "state": "quarantined", "reason": "implausible_jump", "correlation_id": "gd1796643661-001541"}
+{"ts": "2026-12-07T11:43:31.827Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2306, "rejected": 0, "msgs_per_s": 76.9, "avg_ms": 0.103, "replay_cache": 4674}
+{"ts": "2026-12-07T11:44:01.270Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "wat-01-water-level", "state": "released", "reason": "consistent_again", "correlation_id": "gd1796643661-002183"}
+{"ts": "2026-12-07T11:44:01.831Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2306, "rejected": 0, "msgs_per_s": 76.9, "avg_ms": 0.11, "replay_cache": 4676}
+{"ts": "2026-12-07T11:44:31.837Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2304, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.115, "replay_cache": 4674}
+{"ts": "2026-12-07T11:45:01.843Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2304, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.105, "replay_cache": 4673}
+{"ts": "2026-12-07T11:45:31.850Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 1664, "rejected": 0, "msgs_per_s": 55.5, "avg_ms": 0.117, "replay_cache": 4032}
+{"ts": "2026-12-07T11:46:01.856Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 1024, "rejected": 0, "msgs_per_s": 34.1, "avg_ms": 0.116, "replay_cache": 2752}
+{"ts": "2026-12-07T11:46:31.862Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2305, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.099, "replay_cache": 3329}
+{"ts": "2026-12-07T11:47:01.869Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2303, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.109, "replay_cache": 4672}
+{"ts": "2026-12-07T11:47:31.875Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2305, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.108, "replay_cache": 4608}
+{"ts": "2026-12-07T11:48:01.881Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2304, "rejected": 0, "msgs_per_s": 76.8, "avg_ms": 0.106, "replay_cache": 4609}
+{"ts": "2026-12-07T11:48:02.809Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-07T11:48:31.888Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 449, "rejected": 0, "msgs_per_s": 15.0, "avg_ms": 0.196, "replay_cache": 2753}
+{"ts": "2026-12-07T11:49:01.893Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 384, "rejected": 0, "msgs_per_s": 12.8, "avg_ms": 0.197, "replay_cache": 833}
+{"ts": "2026-12-07T11:49:31.899Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 384, "rejected": 0, "msgs_per_s": 12.8, "avg_ms": 0.226, "replay_cache": 768}
