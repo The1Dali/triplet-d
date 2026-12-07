@@ -1,0 +1,21 @@
+# Real-Twin overlay (BRAIN_CONFIG_OVERLAY=config/overlays/real-twin, set by `python run.py --real-twin`):
+# merged on top of config/detection.yaml. The real Twin's sensors are much quieter than the mock's and
+# drift slowly, so plain z-scores raised false incidents (power_problem from normal load at z 4-15, fire
+# from pm25 at 20-25 ug/m3, live run 2026-12-03). The mock scenarios keep the defaults.
+sensor:
+  # a z-score only counts when the reading is also this fraction away from the baseline (0 = off)
+  min_dev_frac:
+    default: 0.1
+    traffic_speed: 0.2        # calm 33-41 km/h; a jam drops it 40-80 %
+    traffic_density: 0.25     # congestion index, calm 20-47 %
+    power_load: 0.3           # calm load wanders +-25 % (sh-02: 480 -> 595 kW, no incident)
+    air_quality: 0.5          # pm25 calm 13-25 ug/m3
+    water_level: 0.15
+  # a sensor far from the same type in other zones is bad and never learned, even during warm-up
+  # (a Brain started during a jam learned the jam as normal, live run 2026-12-03)
+  peer_check:
+    types: [traffic_speed]
+    min_peers: 3
+    frac: 0.5                 # 50 % below the city median
+combine:
+  cap_z_only: 0.45            # one unusual sensor below its alert level cannot open an incident alone (< open 0.5)

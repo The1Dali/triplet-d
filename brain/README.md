@@ -42,15 +42,93 @@ laptops connecting over the demo network); `--renew-certs` recreates the certifi
 | Input (front door) | `python -m src.input` | `src/input/` | `01-input` |
 | Detection (readings and calls -> incidents) | `python -m src.detection` | `src/detection/` | `02-graph` |
 | Case memory (fire or cooking? similar past cases) | `python -m src.memory` | `src/memory/` | `vector-storage/` |
-| Graph (city memory, context API on :8080) | `python -m src.graph` | `src/graph/` | `02-graph` |
+| Graph (city memory, context API on :8095) | `python -m src.graph` | `src/graph/` | `02-graph` |
 | LLM (local model, proposals) | `python -m src.llm` | `src/llm/` | `03-llm` |
 | Math (scoring + rule fallback, decisions) | `python -m src.scoring` | `src/scoring/`, `src/rules/` | `04-math-model` |
 | Mock LLM (no model needed) | `python -m mocks.mock_llm [scripted\|slow\|offline\|invalid]` | `mocks/mock_llm/` | `03-llm` |
 | Output (safety rules, signed commands) | `python -m src.output` | `src/output/` | `05-output` |
 | Timeline (live screen, run logs) | `python -m src.timeline` | `src/timeline/` | `05-output` |
 | Twin mock (test stand-in) | `python -m mocks.twin` | `mocks/twin/` | see `mocks/README.md` |
+| Twin bridge (the REAL Twin over MCP) | `python -m src.twin_bridge` | `src/twin_bridge/` | below |
 
 Every module reads `config/*.yaml`. To use another config folder (e.g. a local broker without TLS), set `BRAIN_CONFIG_DIR=/path/to/config`.
+
+## Connect the real Twin (twin bridge)
+
+The real Twin (`twin/`) speaks MCP over HTTP; the Brain speaks MQTT. `src/twin_bridge/` sits between them and
+changes nothing in `twin/`: it calls the Twin's public tools with the Brain's key and speaks on the bus as the Twin
+(broker account `twin`, HMAC key twin-brain), so the input module checks it like any Twin message.
+
+| Direction | Twin (MCP) | Brain (MQTT) |
+|---|---|---|
+| City | `list_nodes`, `list_actions` | `twin/meta` (retained) |
+| Readings | `get_readings` every second | `city/{zone}/sensor/{type}/{id}` |
+| Calls | `emergency_calls` rate >= 1 call/min | `city/{zone}/call` |
+| Commands | `preview_action` (valve, grid) + `actuate` | `brain/cmd/{target_id}` |
+| Acks | `actuate` result | `twin/actuator/{id}`, `twin/unit/{id}` |
+
+All names, units and Brain alert levels are in `config/twin-bridge.yaml` (e.g. `WAT-01.water_level` in cm becomes
+`wat-01-water-level` in m; `TRF-01` set_signal_plan becomes actuator `trf-01-signal` with actions normal / priority).
+
+```bash
+cd ../twin && python -m twin                      # the real Twin on :8000 (its own venv, see twin/README.md)
+cd ../brain && docker compose up -d broker
+export TWIN_KEY_CITY_BRAIN=<the Twin's key for the Brain>   # or write it to secrets/twin-city-brain.key
+python run.py --real-twin --mocks guardian --mock-llm       # Brain + bridge + mock Guardian + mock LLM
+```
+
+Limits, to agree with the other teams:
+- **Permission token:** the Guardian layer is not built, so the bridge makes an unsigned stand-in token. It only
+  works while the Twin runs with `tokens.mode: unsigned`.
+- **Units:** the Twin has no unit ids, only counts per type at the dispatch centre (EMG-05). The bridge declares two
+  units per type and sets a dispatched unit free again after `units.busy_s`.
+- **Timestamps and ids:** each reading keeps the Twin's reading id, its tick as `seq`, and its age. The Twin may run on
+  its simulated clock, so the bridge moves each reading's time onto the wall clock by the offset measured on every batch
+  (`timestamps: keep_age`). A reading the Twin re-sends 30 s late (replay) therefore reaches the Brain 30 s old and the
+  input refuses it (`E_STALE` / `E_REPLAY`), as agreed with the Twin team on PR #8. The Twin's own time stays in `twin_time`.
+- **Ports:** the Brain uses 8090 (timeline) and 8095 (graph API); the Twin uses 8000 (MCP) and 8080 (its dashboard), so both run side by side with their defaults.
+- **Tuning:** `--real-twin` also loads `config/overlays/real-twin/`, after any overlay already in `BRAIN_CONFIG_OVERLAY` (a comma-separated list, merged in order; Docker uses `docker,real-twin`). The real Twin's
+  sensors are much quieter than the mock's, so detection there needs a real change before a z-score counts (`min_dev_frac`),
+  compares traffic speed with the other zones so a jam already running when the Brain starts is not learned as normal
+  (`peer_check`), and never opens an incident on one unusual sensor below its alert level (`cap_z_only`). The mock keeps the
+  defaults. Tests: `tests/detection/test_real_twin_overlay.py` (each false incident of the live run, with and without the overlay).
+- **Effect check:** the bridge lists each actuator's own sensors (`near` in `twin/meta`), so a signal's effect is checked on
+  the speed at its own node, not on any speed sensor of the zone.
+
+**Who publishes what.** Two settings in `config/twin-bridge.yaml` (or `TWIN_BRIDGE_PUBLISH_CITY` /
+`TWIN_BRIDGE_PUBLISH_READINGS`); commands and their acks are always carried:
+
+| Setting | What the bridge sends | Turn it off when |
+|---|---|---|
+| `publish_city` | `twin/meta`: zones, sensors, and the actuator and unit ids it accepts commands for | the other publisher announces the same actuators and units |
+| `publish_readings` | readings, calls, `twin/status` and its Last Will | the other publisher sends the readings (the Twin team's Brain link, PR #8) |
+
+`mode` is a shortcut: `full` = both on, `commands_only` = both off. While the Twin team's link announces no actuators,
+run `publish_city: true, publish_readings: false`.
+
+**Live checks against the real Twin** (`tools/real_twin_check.py`, about 7 min, exit code 0 = all passed). They start the
+Twin's own scenarios and read the Brain's module logs; they work with either publisher.
+
+```bash
+python tools/real_twin_check.py --twin-env-file ../twin/.env          # calm, fake, stuck, replay, jam
+python tools/real_twin_check.py --twin-env-file ../twin/.env \
+    --twin-stop-cmd "pkill -f '[p]ython -m twin$'" \
+    --twin-start-cmd "cd ../twin && TWIN_CLOCK_START=now .venv/bin/python -m twin"   # + Twin restart
+```
+
+**In Docker** (from `brain/`). The container reaches the Twin on the host as `host.docker.internal`, so the Twin must
+listen on all interfaces and accept that host name (both are the Twin's own run-time settings, nothing in `twin/` changes):
+
+```bash
+# Twin: a copy of twin.yaml with server.host: 0.0.0.0, and the Docker host name allowed
+TWIN_CONFIG=/path/to/twin-0.0.0.0.yaml TWIN_MCP_ALLOWED_HOSTS="host.docker.internal:*" python -m twin
+# Brain: BRAIN_UID lets the container read the 0600 secrets written by tools/setup.py
+export TWIN_KEY_CITY_BRAIN=<the Twin's key for the Brain>
+BRAIN_UID=$(id -u) BRAIN_CMD="python run.py --real-twin --mocks guardian --mock-llm" docker compose up -d
+```
+
+If the bridge logs `twin_unreachable` with `Server returned an error response`, the Twin is refusing the host name (HTTP 421):
+check `TWIN_MCP_ALLOWED_HOSTS`.
 
 ## Tests
 
@@ -255,7 +333,7 @@ outcome failed / refused, unit free again, severity up / new evidence type -> de
 
 The Brain's memory: the city map and every event, linked, in memory (stdlib only, no database server), with a small read-only HTTP API.
 
-**Consumes:** `brain/internal/meta`, `reading`, `call`, `trust/+`, `quarantine/+`, `ack`, `layer-status/+`, `incident`, `proposal`, `decision`, `outcome`. **Publishes:** nothing on MQTT; HTTP on `http.host:http.port` (`config/graph.yaml`, default `127.0.0.1:8080`, the `context.graph_url` of the LLM module).
+**Consumes:** `brain/internal/meta`, `reading`, `call`, `trust/+`, `quarantine/+`, `ack`, `layer-status/+`, `incident`, `proposal`, `decision`, `outcome`. **Publishes:** nothing on MQTT; HTTP on `http.host:http.port` (`config/graph.yaml`, default `127.0.0.1:8095`, the `context.graph_url` of the LLM module).
 
 | Nodes | Links |
 |---|---|
@@ -344,7 +422,9 @@ Tests: `tests/output/`: each rule refuses its case and passes the valid one; sea
 
 ## Timeline module
 
-The demo screen (R3) and the run logs (R2). Run `python -m src.timeline`, then open `http://127.0.0.1:8090` in Chrome or Edge (F11, or F, for full screen). It is one self-contained page: no internet, no external file.
+The demo screen (R3) and the run logs (R2). Run `python -m src.timeline`, then open `http://127.0.0.1:8090` in Chrome or Edge (F11, or F, for full screen; P or the Present button for presentation mode, Esc leaves it). The page is a React app (sources in `ui/`, see `ui/README.md`); its build is committed in `src/timeline/static/`, so it needs no Node, no internet and no external file. Without that build the server falls back to the older single page `src/timeline/page.html`.
+
+**After a restart** the timeline puts the last rows of its newest log (`logs/timeline/`, written in the last 6 h) back on the screen, with one row saying how many were restored (`buffer.restore` in `config/timeline.yaml`). Incident panels and counters start again from the live messages. A retained message redelivered on reconnect (status, ack, verdict) is stamped with the time it was received, so it never lands out of order.
 
 **What it shows**, from its own MQTT client (`subscribe` in `config/timeline.yaml`):
 
@@ -359,7 +439,7 @@ Raw readings are not rows (200 msg/s): they feed the latest values and sparkline
 
 **Page layout.** Header: layer pills (TWIN, GUARDIAN, BRAIN, LLM: online / offline / degraded), a blinking SAFE MODE badge, the running scenario with its elapsed time and log file, a clock. Counter strip: messages/s, commands sent / acknowledged / refused / failed, alerts, rejected input, open incidents. Left (60 %): the live timeline, one row per event `HH:MM:SS.mmm  LAYER  text`, colour per layer; refusals, errors and alerts in red, safe mode and retries in amber, acks and confirmed effects in green; a lock mark when the HMAC was verified, a broken lock when it was wrong or missing. Rows of one chain (`correlation_id`) share the colour of their left bar. Hovering a row pauses the scroll and highlights its whole chain; clicking opens the chain (rows on screen, plus the graph's `GET /chain/{cid}` when it answers). Right: the city map, the open incidents (type, zone, confidence bar, severity, verified) and the last decision (actions, chosen proposal against the alternatives as score bars, explanation).
 
-**City map** (press **M** or the VIEW button: map focus, where the map takes the left of the screen and the timeline the right; remembered per screen). It is drawn from `twin/meta`, so another Twin's city is drawn without code changes. `config/timeline.yaml` → `map.layout` places the demo city's zones on a grid (`sea: west` draws the coast), and unlisted zones fill the free cells. The Brain sits in the free cell nearest the centre. It shows the city **as the Brain believes it**:
+**City map** (press **M** or the VIEW button: map focus, where the map takes the left of the screen and the timeline the right; remembered per screen). It is drawn from `twin/meta`, so another Twin's city is drawn without code changes. `config/timeline.yaml` → `map.layout` places the demo city's zones on a grid (`sea: west` draws the coast), and unlisted zones fill the free cells. With `--real-twin`, `config/overlays/real-twin/timeline.yaml` places the real Twin's six zones as on the Twin's own map. The Brain sits in the free cell nearest the centre. It shows the city **as the Brain believes it**:
 - **Water and smoke** rise inside a zone with its water-level and air readings, relative to the sensor's alert threshold. A reading Guardian rejected, or from a quarantined sensor, does not raise them (T5: the forged 1.8 m never floods the Port, and the value is marked *not believed*).
 - **Roads** link adjacent zones, coloured by traffic density (green, amber, red). A signal in `priority` lays an animated green corridor.
 - **Sensors** are dots coloured by Guardian's verdict (grey when Guardian is offline: nothing is being checked). A quarantined device gets a red mark.

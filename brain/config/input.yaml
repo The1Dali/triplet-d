@@ -6,6 +6,7 @@ checks:
   replay_cleanup_s: 5       # how often old ids are purged
   check_seq: true           # if the Twin adds `seq`, it must increase per device
   max_payload_bytes: 16384  # MSG-6
+  max_meta_bytes: 131072    # twin/meta only: the city description (real Twin: ~17 KB, sent once, retained)
   # Retained messages (city description, verdicts, quarantines, status) are
   # delivered again when the Brain (re)subscribes, so they are old by design.
   # They still pass HMAC / format / ID checks, but skip freshness and replay.

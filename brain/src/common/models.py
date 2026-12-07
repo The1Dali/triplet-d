@@ -61,6 +61,9 @@ class ActuatorDecl(BaseModel):
     zone_id: EntityId
     controls: list[EntityId] = []
     actions: list[str]
+    # optional: sensors at the actuator's own site. The effect check then watches only these,
+    # so two signals in one zone are never credited with each other's effect.
+    near: list[EntityId] = []
 
 
 class UnitDecl(BaseModel):

@@ -1,0 +1,127 @@
+{
+ "finished": "2026-12-07T12:09:46.335Z",
+ "results": [
+  {
+   "check": "calm: no incident",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "check": "calm: no command",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "check": "calm: no rejected message",
+   "ok": true,
+   "detail": "0 rejected"
+  },
+  {
+   "check": "fake water: no flood incident",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "check": "fake water: no valve command",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "check": "stuck speed: no incident",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "check": "stuck speed: no rejected message",
+   "ok": true,
+   "detail": "0 rejected"
+  },
+  {
+   "check": "replay: no incident",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "check": "replay: no rejected message",
+   "ok": true,
+   "detail": "0 rejected"
+  },
+  {
+   "check": "replay: the Brain still gets the other readings",
+   "ok": true,
+   "detail": "msgs/s before 108.5, lowest during 108.5"
+  },
+  {
+   "check": "jam: traffic_jam opened in industrial",
+   "ok": true,
+   "detail": [
+    [
+     "traffic_jam",
+     "industrial"
+    ]
+   ]
+  },
+  {
+   "check": "jam: signal priority sent",
+   "ok": true,
+   "detail": [
+    [
+     "trf-01-signal",
+     "priority"
+    ],
+    [
+     "trf-07-signal",
+     "priority"
+    ]
+   ]
+  },
+  {
+   "check": "jam: commands acknowledged by the Twin",
+   "ok": true,
+   "detail": [
+    [
+     "trf-01-signal",
+     "priority"
+    ],
+    [
+     "trf-07-signal",
+     "priority"
+    ]
+   ]
+  },
+  {
+   "check": "jam: effect confirmed on the signal's own sensor",
+   "ok": true,
+   "detail": [
+    [
+     "trf-01-signal",
+     "trf-01-avg-speed"
+    ],
+    [
+     "trf-07-signal",
+     "trf-07-avg-speed"
+    ]
+   ]
+  },
+  {
+   "check": "twin down: the Brain sees the Twin offline",
+   "ok": true,
+   "detail": "1 offline"
+  },
+  {
+   "check": "twin back: the Brain sees the Twin online",
+   "ok": true,
+   "detail": "1 online"
+  },
+  {
+   "check": "twin back: the Brain gets the city again",
+   "ok": true,
+   "detail": "1 city descriptions"
+  },
+  {
+   "check": "twin back: readings accepted, none rejected",
+   "ok": true,
+   "detail": "accepted 3255, rejected 0"
+  }
+ ]
+}

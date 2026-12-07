@@ -68,14 +68,18 @@ class EffectTracker:
                 return s
         return None
 
-    def start(self, command_id: str, spec: dict[str, Any], zones: list[str], now: float) -> EffectCheck | None:
-        """Note the starting values (call when the command is sent). None if no sensor to watch."""
+    def start(self, command_id: str, spec: dict[str, Any], zones: list[str], now: float,
+              sensors: list[str] | None = None) -> EffectCheck | None:
+        """Note the starting values (call when the command is sent). None if no sensor to watch.
+        `sensors`: the device's own site (meta `near`). When one of them measures the metric, only those
+        are watched; otherwise every sensor of the metric in `zones`."""
         check = EffectCheck(command_id=command_id, metric=spec["metric"], expect=spec.get("expect", "falls"),
                             zones=list(zones), min_delta=float(spec.get("min_delta", 0.0)),
                             min_rel=float(spec.get("min_rel", 0.0)), sent_at=now)
+        own = {sid for sid in sensors or () if self._sensor.get(sid, ("", ""))[1] == check.metric}
         for sid, (zone, typ) in self._sensor.items():
             h = self._history.get(sid)
-            if typ == check.metric and zone in check.zones and h:
+            if typ == check.metric and h and (sid in own if own else zone in check.zones):
                 check.start[sid] = h[-1][1]
         if not check.start:
             return None

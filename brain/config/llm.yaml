@@ -23,7 +23,7 @@ budget:
   fair_share: 0.6               # a timeout counts as "too slow" only if the model had >= 60 % of the budget
 
 context:
-  graph_url: http://127.0.0.1:8080   # graph context API (02-graph 5.2); 127.0.0.1: on Windows localhost adds ~2 s (IPv6 first), more than context_s
+  graph_url: http://127.0.0.1:8095   # graph context API (02-graph 5.2); 127.0.0.1: on Windows localhost adds ~2 s (IPv6 first), more than context_s
   max_chars: 1500               # prompt context limit (03-llm 4.1)
   recent_calls_window_s: 900    # calls in the same / neighbouring zones, last 15 min
   max_calls: 3

@@ -1,0 +1,2 @@
+{"ts": "2026-12-07T11:41:01.721Z", "level": "INFO", "module": "brain-output", "event": "output_started", "subscriptions": ["brain/internal/meta", "brain/internal/decision", "brain/internal/incident", "brain/internal/ack", "brain/internal/reading", "brain/internal/quarantine/+", "brain/internal/trust/+", "brain/internal/layer-status/+"]}
+{"ts": "2026-12-07T11:41:01.769Z", "level": "INFO", "module": "brain-output", "event": "mqtt_connected", "host": "127.0.0.1", "subscriptions": 8}

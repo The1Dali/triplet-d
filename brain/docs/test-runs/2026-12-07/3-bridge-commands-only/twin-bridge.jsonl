@@ -1,0 +1,6 @@
+{"ts": "2026-12-07T12:00:49.242Z", "level": "INFO", "module": "twin-bridge", "event": "mqtt_connected", "host": "127.0.0.1", "subscriptions": 1}
+{"ts": "2026-12-07T12:00:49.302Z", "level": "INFO", "module": "twin-bridge", "event": "city_loaded", "run_id": "run-42-001", "zones": 6, "sensors": 93, "actuators": 14, "units": 6}
+{"ts": "2026-12-07T12:01:04.408Z", "level": "INFO", "module": "twin-bridge", "event": "command_received", "correlation_id": "brain-manual-0001", "target_id": "trf-04-signal", "action": "priority", "twin_action": "set_signal_plan", "twin_targets": ["TRF-04"], "twin_params": {"plan": "favor_main_road"}}
+{"ts": "2026-12-07T12:01:04.433Z", "level": "INFO", "module": "twin-bridge", "event": "command_ack", "correlation_id": "brain-manual-0001", "target_id": "trf-04-signal", "result": "done", "reason": null}
+{"ts": "2026-12-07T12:01:14.201Z", "level": "WARNING", "module": "twin-bridge", "event": "mqtt_disconnected", "reason": "Normal disconnection"}
+{"ts": "2026-12-07T12:01:14.202Z", "level": "INFO", "module": "twin-bridge", "event": "bridge_stopped", "readings": 0, "calls": 0, "commands": 1, "refused": 0, "skipped": 0}

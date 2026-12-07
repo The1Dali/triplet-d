@@ -224,7 +224,8 @@ class OutputService:
         devices: dict[str, Device] = {}
         for a in msg.get("actuators", []):
             devices[a["actuator_id"]] = Device(a["actuator_id"], "actuator", a["type"], a.get("zone_id"),
-                                               list(a.get("controls") or []), list(a.get("actions") or []))
+                                               list(a.get("controls") or []), list(a.get("actions") or []),
+                                               list(a.get("near") or []))
         for u in msg.get("units", []):
             devices[u["unit_id"]] = Device(u["unit_id"], "unit", u["type"], u.get("home_zone"))
         self.devices = devices
@@ -371,7 +372,8 @@ class OutputService:
         if espec is not None:
             zones = (device.controls or [device.zone_id]) if device.kind == "actuator" \
                 else [params.get("zone_id") or device.zone_id]
-            p.effect = self.effects.start(cmd.id, espec, [z for z in zones if z], now)
+            p.effect = self.effects.start(cmd.id, espec, [z for z in zones if z], now,
+                                          sensors=device.near if device.kind == "actuator" else None)
         self.pending[cmd.id] = p
         self.stats["sent"] += 1
         self.log.info("command_sent", command_id=cmd.id, correlation_id=d.correlation_id, decision_id=d.id,

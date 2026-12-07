@@ -6,7 +6,7 @@ http:
   port: 8090
 
 graph:
-  url: http://127.0.0.1:8080   # graph API; the chain view asks GET {url}/chain/{correlation_id}
+  url: http://127.0.0.1:8095   # graph API; the chain view asks GET {url}/chain/{correlation_id}
   timeout_s: 1.5               # past this the page shows the locally grouped chain only
 
 logs:
@@ -25,6 +25,10 @@ subscribe:
 
 buffer:
   recent_rows: 2000         # rows kept in memory for /api/recent, the chain view and SSE catch-up
+  restore:                  # on start, put back the last shown rows of the newest log in logs.dir
+    enabled: true           # (a restarted Brain used to show an empty screen; the history was only in the file)
+    max_age_s: 21600        # only a log written in the last 6 h
+    tail_mb: 8              # read at most this much of the end of the file
 
 sse:
   state_every_s: 1          # header, counters, incidents, map pushed this often

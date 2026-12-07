@@ -69,7 +69,12 @@ export function ActivityLog({ rows, incidents, present, onOpenChain }: {
           {groups.length === 0 && <p className="py-10 text-center text-muted-foreground">Nothing to respond to yet. Incident threads appear here, one per cause and effect chain.</p>}
           {groups.map((g, gi) => {
             const open = userOpen[g.key] ?? (g.open || g.hasError || gi === groups.length - 1);
-            const status = g.hasError ? { v: "destructive" as const, t: "Needs attention" } : g.open ? { v: "warn" as const, t: "Open" } : { v: "ok" as const, t: "Resolved" };
+            // a closed incident is resolved even if a step on the way failed (a refused command): say so, but not in red
+            const status = g.earlier && !g.rows.some((r) => r.kind === "incident_closed")
+              ? { v: "secondary" as const, t: "Before restart" }
+              : g.open
+              ? (g.hasError ? { v: "destructive" as const, t: "Needs attention" } : { v: "warn" as const, t: "Open" })
+              : (g.hasError ? { v: "secondary" as const, t: "Resolved, with errors" } : { v: "ok" as const, t: "Resolved" });
             return (
               <Collapsible key={g.key} open={open} onOpenChange={(o) => setUserOpen((u) => ({ ...u, [g.key]: o }))} className="mb-3 border-l-2 border-border pl-0">
                 <CollapsibleTrigger className="group sticky top-0 z-10 flex w-full items-center gap-3 bg-background px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

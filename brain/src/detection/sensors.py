@@ -10,6 +10,15 @@ bad, so a long flood is never learned as normal. After warm-up only readings wit
 z_clear (both directions) are learned, so a slow ramp (rush hour) cannot inflate the
 variance and hide itself; readings kept out of the baseline for relearn_after_s in a row
 (and not at alert level) are learned again, so a permanent shift is eventually accepted.
+
+Two optional guards (off by default, used for the real Twin, config/overlays/real-twin):
+- min_dev_frac: a z-score only counts when the reading is also at least this fraction of the
+  baseline away from it. A very quiet sensor otherwise turns a tiny wobble into a huge z, and
+  learning only the readings within z_clear slowly shrinks its variance until everything is "far".
+  Readings closer than this are always learned, which keeps the variance honest.
+- peer_check: a reading this fraction away from the median of the same sensor type in OTHER zones
+  (in the bad direction) is bad and never learned, even during warm-up. So a Brain that starts in
+  the middle of a jam does not learn the jam as normal.
 """
 
 from __future__ import annotations
@@ -47,6 +56,8 @@ class SensorState:
     last_value: float | None = None
     last_corr: str | None = None
     history: deque = field(default_factory=lambda: deque(maxlen=12))
+    peer: float | None = None          # median of the same type in other zones, at the last reading
+    _warmup: int = 20                  # warmup_readings, copied at each update (drop_frac has no cfg)
 
     def reset_episode(self) -> None:
         """Forget the current abnormal episode (the Twin restarted); the learned baseline stays."""
@@ -101,10 +112,26 @@ class SensorState:
         return self.alert_streak >= int(cfg["consecutive"])
 
     def drop_frac(self) -> float:
-        """Deviation of the latest value from the baseline, in the bad direction, as a fraction of it."""
-        if self.last_value is None or not self.mean:
+        """Deviation of the latest value from the baseline, in the bad direction, as a fraction of it.
+        Until the baseline is warm (a Brain started mid-incident), the peers' median is the reference
+        when there is one (peer_check)."""
+        ref = self.peer if self.peer and self.n < self._warmup else self.mean
+        if self.last_value is None or not ref:
             return 0.0
-        return self._bad_side(self.last_value - self.mean) / abs(self.mean)
+        return self._bad_side(self.last_value - ref) / abs(ref)
+
+    def min_dev(self, cfg: dict[str, Any]) -> float:
+        """Smallest deviation from the baseline that a z-score may count (0 = off)."""
+        fracs = cfg.get("min_dev_frac") or {}
+        frac = fracs.get(self.type, fracs.get("default", 0.0)) if isinstance(fracs, dict) else fracs
+        return float(frac or 0.0) * abs(self.mean)
+
+    def peer_dev(self, value: float, cfg: dict[str, Any]) -> float:
+        """Deviation from the peers' median in the bad direction, as a fraction of it (0 = no check)."""
+        pc = cfg.get("peer_check") or {}
+        if self.peer is None or not self.peer or self.type not in (pc.get("types") or []):
+            return 0.0
+        return max(0.0, self._bad_side(value - self.peer) / abs(self.peer))
 
     def rising(self, cfg: dict[str, Any]) -> bool:
         window = int(cfg["rising"]["window"])
@@ -117,16 +144,27 @@ class SensorState:
     # --- one reading ------------------------------------------------------------------
 
     def update(self, value: float, ts: float, corr: str | None, cfg: dict[str, Any],
-               learn: bool = True) -> bool:
-        """Apply one reading. Returns True when the abnormal state flipped."""
+               learn: bool = True, peer: float | None = None) -> bool:
+        """Apply one reading. Returns True when the abnormal state flipped.
+        `peer`: median of the same sensor type in other zones (peer_check), or None."""
         n_req = int(cfg["consecutive"])
         std = self.std(cfg)
         warm = self.warm(cfg)
+        self.peer = peer
+        self._warmup = int(cfg["warmup_readings"])
         z_signed = (value - self.mean) / std if self.n else 0.0
         self.z = self._bad_side(z_signed)
+        small = self.n > 0 and abs(value - self.mean) < self.min_dev(cfg)   # a wobble, whatever its z
+        if small:
+            self.z = min(self.z, float(cfg["z_clear"]))
+        pdev = self.peer_dev(value, cfg)
+        pfrac = float((cfg.get("peer_check") or {}).get("frac", 0) or 0)
+        peer_bad = pfrac > 0 and pdev >= pfrac
+        if peer_bad:                                   # strength from the peer gap: z_far at the threshold
+            self.z = max(self.z, float(cfg["z_far"]) * pdev / pfrac)
         at_alert = self.at_alert(value)
-        bad = at_alert or (warm and self.z > float(cfg["z_far"]))
-        good = not self.at_alert(value, float(cfg["alert_clear_ratio"])) and not (
+        bad = at_alert or peer_bad or (warm and self.z > float(cfg["z_far"]))
+        good = not self.at_alert(value, float(cfg["alert_clear_ratio"])) and not peer_bad and not (
             warm and self.z > float(cfg["z_clear"]))
 
         self.last_ts, self.last_value, self.last_corr = ts, value, corr
@@ -157,7 +195,7 @@ class SensorState:
             self.onset_ts = self.onset_corr = None
             self.sudden = False
 
-        quiet = not bad and not self.abnormal and (not warm or abs(z_signed) <= float(cfg["z_clear"]))
+        quiet = not bad and not self.abnormal and (not warm or small or abs(z_signed) <= float(cfg["z_clear"]))
         if quiet:
             self.skip_since = None
         else:

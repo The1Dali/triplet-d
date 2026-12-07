@@ -44,12 +44,14 @@ class CityRegistry:
                 out.append(f"sensor {s.sensor_id} in unknown zone {s.zone_id}")
             if s.min > s.max:
                 out.append(f"sensor {s.sensor_id} has min > max")
+        sensor_ids = {s.sensor_id for s in meta.sensors}
         for a in meta.actuators:
             out += [
                 f"actuator {a.actuator_id} uses unknown zone {zid}"
                 for zid in [a.zone_id, *a.controls]
                 if zid not in known
             ]
+            out += [f"actuator {a.actuator_id} is near unknown sensor {sid}" for sid in a.near if sid not in sensor_ids]
         for u in meta.units:
             if u.home_zone and u.home_zone not in known:
                 out.append(f"unit {u.unit_id} has unknown home zone {u.home_zone}")
