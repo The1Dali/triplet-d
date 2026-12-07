@@ -83,10 +83,6 @@ class SensorModelCfg(_Strict):
     profiles: dict[str, ProfileCfg]
 
 
-class PartnerCfg(_Strict):
-    url: str
-
-
 class SensorCfg(_Strict):
     unit: str
 
@@ -278,7 +274,6 @@ class TwinConfig(_Strict):
     tokens: TokensCfg
     actions: ActionsCfg
     sensor_model: SensorModelCfg
-    partners: dict[str, PartnerCfg]
     sensors: dict[str, SensorCfg]
     actuators: dict[str, ActuatorCfg]
     caps: CapsCfg

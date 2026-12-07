@@ -6,7 +6,7 @@ The Twin is the simulated city: it sends readings and receives actuator commands
 * MCP over HTTP, protocol `2026-07-28`: `http://<twin-host>:8000/mcp`. Live feed (SSE, needs a key): `GET /events` (`hello`, a `readings` event per tick, `heartbeat`). `GET /health` needs no key.
 * `Authorization: Bearer <key>` on every call, one key per caller: `city_brain`, `guardian`, a hidden `scenario` key, and an optional `relay` key for a bridge acting for the Guardian (on only when `TWIN_KEY_RELAY` is set). Keys live in the Twin's `.env`, never in the repo: `TWIN_KEY_CITY_BRAIN`, `TWIN_KEY_GUARDIAN`, `TWIN_KEY_SCENARIO`. `python -m twin.make_env` writes random values.
 * Time: every reading has a UTC `timestamp` (RFC 3339, milliseconds) and a `tick`. By default the clock starts on a fixed date (5 Oct 2026). For a joint run set `TWIN_CLOCK_START=now`: tick 0 is the real launch time, one tick per real second.
-* Pointing at another partner: addresses are settings in your own config. Ours (`config/twin.yaml`): `server` (host, port), `partners` (URLs), `dashboard.sources` (log folders). Nothing is hard-coded.
+* Pointing at another partner: addresses are settings in config files, never hard-coded. Twin: `config/twin.yaml` (`server` host and port, `dashboard.sources` log folders). Brain link: `config/brainlink.yaml` (`broker` address, `twin.url`, key file paths). Guardian relay: `config/relay.yaml`.
 
 ## What it receives (tools)
 | Tool | Caller | Input | Returns |
