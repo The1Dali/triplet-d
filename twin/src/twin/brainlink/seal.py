@@ -11,9 +11,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 from typing import Any
 
 ENVELOPE_VERSION = 1
+MAX_PAYLOAD_BYTES = 16384
 
 
 class EnvelopeError(Exception):
@@ -26,8 +28,11 @@ class EnvelopeError(Exception):
 
 
 def body_text(body: dict[str, Any]) -> str:
-    """Compact JSON text of a body with sorted keys, the text that is signed."""
-    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    """Compact JSON text of a body with sorted keys, the text that is signed.
+
+    NaN and infinity are refused (ValueError): they are not valid JSON and must never be sent.
+    """
+    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
 def sign(text: str, key: bytes) -> str:
@@ -48,24 +53,42 @@ def seal_multi(body: dict[str, Any], keys: dict[str, bytes]) -> str:
     return json.dumps({"v": ENVELOPE_VERSION, "body": text, "hmacs": hmacs})
 
 
-MAX_PAYLOAD_BYTES = 16384
+def _refuse_constant(name: str) -> Any:
+    """Called by the JSON parser for NaN, Infinity and -Infinity."""
+    raise ValueError(f"non-finite number {name}")
+
+
+def _finite_float(text: str) -> float:
+    """Called by the JSON parser for every number with a fraction or exponent (1e999 becomes infinity)."""
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("non-finite number")
+    return value
 
 
 def _loads(text: str | bytes, what: str) -> Any:
     try:
-        return json.loads(text)
+        return json.loads(text, parse_constant=_refuse_constant, parse_float=_finite_float)
     except (ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise EnvelopeError("E_FORMAT", f"{what} is not valid JSON: {type(exc).__name__}") from None
 
 
 def open_envelope(payload: bytes | str, key: bytes, layer: str) -> dict[str, Any]:
-    if len(payload) > MAX_PAYLOAD_BYTES:
+    """Check an incoming envelope and return its body as a dict.
+
+    Order: size cap, outer JSON, shape, signature, and only then the body is parsed.
+    Every refusal is an EnvelopeError; nothing else may escape for a hostile payload.
+    """
+    if not isinstance(payload, (bytes, str)):
+        raise EnvelopeError("E_FORMAT", "envelope must be text or bytes")
+    size = len(payload.encode("utf-8", "surrogatepass")) if isinstance(payload, str) else len(payload)
+    if size > MAX_PAYLOAD_BYTES:
         raise EnvelopeError("E_FORMAT", f"envelope is larger than {MAX_PAYLOAD_BYTES} bytes")
     env = _loads(payload, "envelope")
     if not isinstance(env, dict):
         raise EnvelopeError("E_FORMAT", "envelope is not a JSON object")
     if env.get("v") != ENVELOPE_VERSION:
-        raise EnvelopeError("E_FORMAT", f"unsupported envelope version {env.get('v')!r}")
+        raise EnvelopeError("E_FORMAT", f"unsupported envelope version {repr(env.get('v'))[:40]}")
     body = env.get("body")
     if not isinstance(body, str):
         raise EnvelopeError("E_FORMAT", "envelope `body` must be a JSON text string")
@@ -77,7 +100,13 @@ def open_envelope(payload: bytes | str, key: bytes, layer: str) -> dict[str, Any
     actual = tag if tag is not None else (tags.get(layer) if tags is not None else None)
     if not actual:
         raise EnvelopeError("E_AUTH", "HMAC missing")
-    if not hmac.compare_digest(sign(body, key).encode("ascii"), actual.lower().encode("utf-8")):
+    try:
+        expected = sign(body, key).encode("ascii")
+        given = actual.lower().encode("utf-8")
+    except UnicodeEncodeError:
+        # A lone surrogate (JSON "\ud800") cannot be written as UTF-8. Refuse it cleanly.
+        raise EnvelopeError("E_FORMAT", "envelope text contains an invalid character") from None
+    if not hmac.compare_digest(expected, given):
         raise EnvelopeError("E_AUTH", "HMAC does not match the body")
     parsed = _loads(body, "envelope `body`")
     if not isinstance(parsed, dict):

@@ -93,3 +93,40 @@ def test_the_same_bodies_with_a_wrong_tag_are_an_auth_error(body):
     with pytest.raises(EnvelopeError) as error:
         open_envelope(payload, b"key", "brain")
     assert error.value.code == "E_AUTH"
+
+
+def test_an_envelope_of_16_400_bytes_is_a_format_error_even_though_its_character_count_is_small():
+    payload = "é" * 8200
+    assert len(payload) == 8200
+    assert len(payload.encode("utf-8")) == 16400
+    with pytest.raises(EnvelopeError) as error:
+        open_envelope(payload, b"key", "brain")
+    assert error.value.code == "E_FORMAT"
+    assert "larger than" in error.value.detail
+
+
+def test_a_lone_surrogate_in_a_signed_body_is_a_format_error_not_an_encoding_error():
+    payload = json.dumps({"v": 1, "body": "\ud800", "hmac": "ab"})
+    with pytest.raises(EnvelopeError) as error:
+        open_envelope(payload, b"key", "brain")
+    assert error.value.code == "E_FORMAT"
+
+
+def test_a_lone_surrogate_in_the_hmac_is_a_format_error_not_an_encoding_error():
+    payload = json.dumps({"v": 1, "body": "{}", "hmac": "\ud800"})
+    with pytest.raises(EnvelopeError) as error:
+        open_envelope(payload, b"key", "brain")
+    assert error.value.code == "E_FORMAT"
+
+
+@pytest.mark.parametrize("body", ['{"a":NaN}', '{"a":1e999}'])
+def test_a_correctly_signed_body_with_a_non_finite_number_is_a_format_error(body):
+    payload = json.dumps({"v": 1, "body": body, "hmac": sign(body, b"key")})
+    with pytest.raises(EnvelopeError) as error:
+        open_envelope(payload, b"key", "brain")
+    assert error.value.code == "E_FORMAT"
+
+
+def test_sealing_a_non_finite_number_raises_a_value_error():
+    with pytest.raises(ValueError):
+        seal_single({"a": float("nan")}, b"key")
