@@ -20,6 +20,7 @@ Event types the Twin writes: scenario, reading, action, containment.
 The shared log must never hold a true value. True values go to <parts_dir>/<run_id>.twin-private.jsonl, which is never merged.
 The log is for people (and the dashboard) to read AFTERWARDS. Layers must not read it to make decisions.
 """
+import contextlib
 import json
 import logging
 import os
@@ -50,6 +51,25 @@ class RunLog:
         self._n = 0                              # last event number in the part file
         self._warned = False
         self.sink = None                         # optional: called with every line written (the history writer)
+
+    def ensure_folders_writable(self) -> None:
+        """Start-up check: the folders this run log writes to must be writable. Does nothing when logging is off."""
+        if not self.enabled:
+            return
+        for key, folder in (("logging.parts_dir", self.parts_dir), ("logging.merged_dir", self.merged_dir)):
+            probe = folder / f".twin-write-check-{os.getpid()}"
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                probe.write_text("write check\n", encoding="utf-8")
+                probe.unlink()
+            except OSError as e:
+                raise RuntimeError(
+                    f"Run log folder for {key} ({folder}) cannot be written: {e}. "
+                    f"Fix the folder permissions, or set logging.enabled: false to start without a run log."
+                ) from e
+            finally:
+                with contextlib.suppress(OSError):          # no check file is left behind, even when a step failed
+                    probe.unlink()
 
     # ------------------------------------------------------------------ files
     def part_path(self, run_id: str) -> Path:
