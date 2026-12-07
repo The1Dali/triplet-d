@@ -28,14 +28,6 @@ clock:
   speed: 1.0
   autorun: true               # false = the clock stands still until something advances it (tests)
 
-# Where the other layers live. The Twin itself does not call them yet.
-# Used later by the Twin's mocks and dashboard (R1: point at another partner by config).
-partners:
-  city_brain:
-    url: http://127.0.0.1:8001/mcp
-  guardian:
-    url: http://127.0.0.1:8002/mcp
-
 # ---------------------------------------------------------------------------
 # What exists in the city. Units are published to partners. Normal ranges are NOT here:
 # the Twin publishes no datasheet, the sensor model (6 Oct) keeps them private.
