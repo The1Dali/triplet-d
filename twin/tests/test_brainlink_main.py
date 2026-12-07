@@ -4,6 +4,7 @@ These tests show what happens when the Twin goes away: the link keeps its publis
 counters, opens a fresh session, and carries on. No network, no broker, no real Twin.
 """
 import asyncio
+import logging
 import time
 from datetime import datetime, timezone
 
@@ -46,13 +47,14 @@ class FakePublisher:
 class FakeSession:
     """One fake Twin connection. `plan` says what each readings() call does."""
 
-    def __init__(self, run_id, plan, opened, *, fingerprint="fp", health_error=None,
+    def __init__(self, run_id, plan, opened, *, fingerprint="fp", health_error=None, health_step=None,
                  when=time.time, blocked=None):
         self.run_id = run_id
         self.plan = list(plan)
         self.opened = opened
         self.fingerprint = fingerprint
         self.health_error = health_error
+        self.health_step = health_step
         self.when = when
         self.blocked = blocked
         self.calls = 0
@@ -68,6 +70,9 @@ class FakeSession:
     async def health(self):
         if self.health_error is not None:
             raise self.health_error
+        if self.health_step == "cancel_self":
+            asyncio.current_task().cancel()
+            await asyncio.sleep(0)
         return {"city_fingerprint": self.fingerprint}
 
     async def readings(self):
@@ -94,6 +99,12 @@ class FakeSession:
             }
         if step == "die":
             raise ConnectionError("All connection attempts failed")
+        if step == "group_die":
+            raise ExceptionGroup("g", [ConnectionError("All connection attempts failed")])
+        if step == "group_clock":
+            raise ExceptionGroup("g", [ClockNotLive("TWIN_CLOCK_START=now")])
+        if step == "group_config":
+            raise ExceptionGroup("g", [ConfigError("bad config")])
         if step == "cancel_self":
             asyncio.current_task().cancel()
             await asyncio.sleep(0)
@@ -293,5 +304,116 @@ async def test_retry_wait_grows_and_resets(monkeypatch):
             await task
 
     assert len(made) == 6
+    assert opened.count("open") == opened.count("close")
+    assert publishers[0].stopped
+
+
+async def test_a_session_that_fails_with_an_exception_group_keeps_the_link_and_logs_the_cause(caplog):
+    opened = []
+    sessions = [
+        FakeSession("run-a", ["group_die"], opened),
+        FakeSession("run-b", ["ok", "block"], opened),
+    ]
+    reader_factory, made = make_sessions(sessions)
+    publisher_factory, publishers = make_publishers()
+    caplog.set_level(logging.WARNING, logger="twin.brainlink")
+
+    task = asyncio.create_task(link_main.run(
+        CFG, KEYS, "city-brain-key", ZONES, "fp",
+        publisher_factory=publisher_factory, reader_factory=reader_factory,
+        status_every=999, poll_seconds=0.001, retry_wait_min=0.001, retry_wait_max=0.002))
+
+    try:
+        await wait_until(lambda: "run-b" in published_run_ids(publishers))
+        assert len(made) >= 2
+        assert not task.done()
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    assert "ConnectionError" in caplog.text
+    assert "ExceptionGroup" not in caplog.text
+    assert opened.count("open") == opened.count("close")
+    assert publishers[0].stopped
+
+
+async def test_an_exception_group_with_clock_not_live_stops_the_link():
+    opened = []
+    session = FakeSession("run-a", ["group_clock"], opened)
+    publisher_factory, publishers = make_publishers()
+
+    with pytest.raises(ClockNotLive, match="TWIN_CLOCK_START=now"):
+        await asyncio.wait_for(link_main.run(
+            CFG, KEYS, "city-brain-key", ZONES, "fp",
+            publisher_factory=publisher_factory,
+            reader_factory=lambda url, key: session,
+            status_every=999, poll_seconds=0.001, retry_wait_min=0.001, retry_wait_max=0.002), timeout=2)
+
+    assert opened == ["open", "close"]
+    assert publishers[0].stopped
+
+
+async def test_an_exception_group_with_config_error_stops_the_link():
+    opened = []
+    session = FakeSession("run-a", ["group_config"], opened)
+    publisher_factory, publishers = make_publishers()
+
+    with pytest.raises(ConfigError, match="bad config"):
+        await asyncio.wait_for(link_main.run(
+            CFG, KEYS, "city-brain-key", ZONES, "fp",
+            publisher_factory=publisher_factory,
+            reader_factory=lambda url, key: session,
+            status_every=999, poll_seconds=0.001, retry_wait_min=0.001, retry_wait_max=0.002), timeout=2)
+
+    assert opened == ["open", "close"]
+    assert publishers[0].stopped
+
+
+async def test_a_publisher_that_cannot_be_built_stops_with_a_plain_config_error():
+    opened = []
+    session = FakeSession("run-a", ["ok", "block"], opened)
+
+    def publisher_factory(cfg, keys):
+        raise ValueError("x")
+
+    with pytest.raises(ConfigError, match="Cannot start the Brain link") as error:
+        await asyncio.wait_for(link_main.run(
+            CFG, KEYS, "city-brain-key", ZONES, "fp",
+            publisher_factory=publisher_factory,
+            reader_factory=lambda url, key: session,
+            status_every=999, poll_seconds=0.001, retry_wait_min=0.001, retry_wait_max=0.002), timeout=2)
+
+    message = str(error.value)
+    assert "ValueError" in message
+    assert "x" not in message
+    assert opened == ["open", "close"]
+
+
+async def test_a_cancelled_first_health_keeps_the_link_in_first_session_mode(caplog):
+    opened = []
+    sessions = [
+        FakeSession("run-a", ["ok"], opened, health_step="cancel_self"),
+        FakeSession("run-b", ["ok", "block"], opened),
+    ]
+    reader_factory, made = make_sessions(sessions)
+    publisher_factory, publishers = make_publishers()
+    caplog.set_level(logging.WARNING, logger="twin.brainlink")
+
+    task = asyncio.create_task(link_main.run(
+        CFG, KEYS, "city-brain-key", ZONES, "fp",
+        publisher_factory=publisher_factory, reader_factory=reader_factory,
+        status_every=999, poll_seconds=0.001, retry_wait_min=0.001, retry_wait_max=0.002))
+
+    try:
+        await wait_until(lambda: "run-b" in published_run_ids(publishers))
+        assert len(made) >= 2
+        assert not task.done()
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    assert "AttributeError" not in caplog.text
     assert opened.count("open") == opened.count("close")
     assert publishers[0].stopped

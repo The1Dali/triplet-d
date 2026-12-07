@@ -78,6 +78,13 @@ def _fatal_member(exc: BaseException) -> BaseException | None:
     return None
 
 
+def _leaf_exception(exc: BaseException) -> BaseException:
+    """Walk into the first member of an ExceptionGroup until a plain exception is reached."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    return exc
+
+
 async def run(
     cfg: BrainlinkConfig,
     keys: Mapping[str, bytes],
@@ -132,7 +139,13 @@ async def run(
                     raise ConfigError(f"The Twin's city fingerprint is {theirs}, this link was built from "
                                       f"{fingerprint}. Both must run the same config/twin.yaml.")
                 if first:
-                    start_link(twin)
+                    try:
+                        start_link(twin)
+                    except ConfigError:
+                        raise
+                    except Exception as exc:
+                        raise ConfigError(f"Cannot start the Brain link ({type(exc).__name__}). "
+                                          "Check the broker settings in config/brainlink.yaml.") from None
                 else:
                     runner.reader = twin
                 while True:
@@ -155,7 +168,7 @@ async def run(
                 task.cancel()
                 await asyncio.wait({task})
                 raise
-            first = False
+            first = runner is None
             if task.cancelled():                             # the session's own background task cancelled it
                 log.warning("Brain link Twin session stopped (%s)", "CancelledError")
                 runs = ran
@@ -165,7 +178,8 @@ async def run(
                     fatal = _fatal_member(exc)
                     if fatal is not None:
                         raise fatal
-                    log.warning("Brain link Twin session failed (%s: %s)", type(exc).__name__, str(exc)[:120])
+                    leaf = _leaf_exception(exc)
+                    log.warning("Brain link Twin session failed (%s: %s)", type(leaf).__name__, str(leaf)[:120])
                 runs = ran
             if runs:
                 wait = retry_wait_min
