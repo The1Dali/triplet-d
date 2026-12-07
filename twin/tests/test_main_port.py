@@ -43,7 +43,8 @@ def test_free_port_is_taken_before_the_app_is_created(monkeypatch):
     order, handed = [], []
 
     def fake_create_app(settings):
-        probe = socket.socket()                        # no SO_REUSEADDR: must fail while our socket holds the port
+        probe = socket.socket()  
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)                      # no SO_REUSEADDR: must fail while our socket holds the port
         with pytest.raises(OSError):
             probe.bind(("127.0.0.1", port))
         probe.close()
