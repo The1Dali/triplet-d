@@ -302,3 +302,42 @@ def test_launcher_real_twin_replaces_the_mock_twin():
     cfg = config.load("launch")
     mods = run.select(Namespace(mock_llm=True, mocks="all", only=None, without=None, real_twin=True), cfg)
     assert "twin" not in mods and mods["twin-bridge"] == "src.twin_bridge" and "guardian" in mods
+
+
+# --- commands_only mode: another publisher owns the city ------------------------------------
+
+@pytest.fixture
+def cmd_only(tmp_path, clock):
+    cfg = copy.deepcopy(CFG)
+    cfg["mode"] = "commands_only"
+    bus = Bus()
+    bridge = BridgeService(bus, key=KEY, cfg=cfg, clock=clock,
+                           logger=EventLogger(f"tbc-{id(tmp_path)}", str(tmp_path / "tbc.jsonl")))
+    return bridge, bus
+
+
+def test_commands_only_publishes_no_city_readings_or_status(cmd_only):
+    bridge, bus = cmd_only
+    load(bridge)
+    assert bridge.online and bridge.map is not None                    # still reads the Twin's city
+    assert bridge.relay_batch(batch(16, **{"EMG-01.emergency_calls#fire": 3.0})) == 0
+    bridge.set_offline("test")
+    assert bus.sent == []                                               # no meta, reading, call or status
+
+
+def test_commands_only_still_carries_commands_and_acks(cmd_only, clock):
+    bridge, bus = cmd_only
+    load(bridge)
+    twin = FakeTwin()
+    run_cmd(bridge, clock, twin, "trf-01-signal", "priority")
+    assert [c[0] for c in twin.calls] == ["get_clock", "actuate"]
+    assert [t for t, *_ in bus.sent] == ["twin/actuator/trf-01-signal"]
+    body = json.loads(json.loads(bus.sent[0][1])["body"])
+    assert body["result"] == "done" and body["correlation_id"] == "brain-000042"
+
+
+def test_unknown_mode_is_refused(clock):
+    cfg = copy.deepcopy(CFG)
+    cfg["mode"] = "readings_only"
+    with pytest.raises(ValueError):
+        BridgeService(Bus(), key=KEY, cfg=cfg, clock=clock)

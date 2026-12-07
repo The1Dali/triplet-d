@@ -15,10 +15,18 @@ services:
 
   brain:
     build: .
+    # tools/setup.py writes the secrets readable by their owner only (0600). On Linux run the container as
+    # that owner: BRAIN_UID=$(id -u) docker compose up. Default: the image's own user (10001).
+    user: "${BRAIN_UID:-10001}"
     command: ${BRAIN_CMD:-python run.py --mocks}
     depends_on: [broker]
     environment:
       BRAIN_CONFIG_OVERLAY: config/overlays/docker
+      # Real Twin (BRAIN_CMD="python run.py --real-twin --mocks guardian --mock-llm"): the bridge reaches the Twin
+      # on the host. The Twin must listen on 0.0.0.0 (its own container does; locally: TWIN_CONFIG with server.host).
+      TWIN_URL: ${TWIN_URL:-http://host.docker.internal:8000}
+      TWIN_KEY_CITY_BRAIN: ${TWIN_KEY_CITY_BRAIN:-}
+      TWIN_BRIDGE_MODE: ${TWIN_BRIDGE_MODE:-full}
     volumes:
       - ./secrets:/app/brain/secrets:ro
       - ../logs:/app/logs                      # R2: one log file per scenario run

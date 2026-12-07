@@ -85,13 +85,42 @@ Limits, to agree with the other teams:
 - **Timestamps:** the Twin stamps readings with its simulated clock; the bridge restamps them when it relays them and
   keeps the Twin's time in `twin_time`.
 - **Ports:** the Brain uses 8090 (timeline) and 8095 (graph API); the Twin uses 8000 (MCP) and 8080 (its dashboard), so both run side by side with their defaults.
-- **Tuning:** `--real-twin` also loads `config/overlays/real-twin/` (unless `BRAIN_CONFIG_OVERLAY` is set). The real Twin's
+- **Tuning:** `--real-twin` also loads `config/overlays/real-twin/`, after any overlay already in `BRAIN_CONFIG_OVERLAY` (a comma-separated list, merged in order; Docker uses `docker,real-twin`). The real Twin's
   sensors are much quieter than the mock's, so detection there needs a real change before a z-score counts (`min_dev_frac`),
   compares traffic speed with the other zones so a jam already running when the Brain starts is not learned as normal
   (`peer_check`), and never opens an incident on one unusual sensor below its alert level (`cap_z_only`). The mock keeps the
   defaults. Tests: `tests/detection/test_real_twin_overlay.py` (each false incident of the live run, with and without the overlay).
 - **Effect check:** the bridge lists each actuator's own sensors (`near` in `twin/meta`), so a signal's effect is checked on
   the speed at its own node, not on any speed sensor of the zone.
+
+**Commands only.** When another publisher owns the Twin's readings (for example the Twin team's Brain link, PR #8),
+run the bridge with `mode: commands_only` in `config/twin-bridge.yaml` (or `TWIN_BRIDGE_MODE=commands_only`). It then
+publishes no city, readings, calls or Twin status and has no Last Will; it only carries `brain/cmd/*` to the Twin and
+publishes the acks. The other publisher must announce the same actuator and unit ids, or the Brain refuses the acks.
+
+**Live checks against the real Twin** (`tools/real_twin_check.py`, about 7 min, exit code 0 = all passed). They start the
+Twin's own scenarios and read the Brain's module logs; they work with either publisher.
+
+```bash
+python tools/real_twin_check.py --twin-env-file ../twin/.env          # calm, fake, stuck, replay, jam
+python tools/real_twin_check.py --twin-env-file ../twin/.env \
+    --twin-stop-cmd "pkill -f '[p]ython -m twin$'" \
+    --twin-start-cmd "cd ../twin && TWIN_CLOCK_START=now .venv/bin/python -m twin"   # + Twin restart
+```
+
+**In Docker** (from `brain/`). The container reaches the Twin on the host as `host.docker.internal`, so the Twin must
+listen on all interfaces and accept that host name (both are the Twin's own run-time settings, nothing in `twin/` changes):
+
+```bash
+# Twin: a copy of twin.yaml with server.host: 0.0.0.0, and the Docker host name allowed
+TWIN_CONFIG=/path/to/twin-0.0.0.0.yaml TWIN_MCP_ALLOWED_HOSTS="host.docker.internal:*" python -m twin
+# Brain: BRAIN_UID lets the container read the 0600 secrets written by tools/setup.py
+export TWIN_KEY_CITY_BRAIN=<the Twin's key for the Brain>
+BRAIN_UID=$(id -u) BRAIN_CMD="python run.py --real-twin --mocks guardian --mock-llm" docker compose up -d
+```
+
+If the bridge logs `twin_unreachable` with `Server returned an error response`, the Twin is refusing the host name (HTTP 421):
+check `TWIN_MCP_ALLOWED_HOSTS`.
 
 ## Tests
 

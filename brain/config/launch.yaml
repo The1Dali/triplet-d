@@ -22,5 +22,5 @@ mocks:                     # started with --mocks (stand-ins for the other layer
 
 mock_llm: mocks.mock_llm   # replaces `llm` with --mock-llm (no GPU / no Ollama)
 
-real_twin_overlay: config/overlays/real-twin   # --real-twin also sets BRAIN_CONFIG_OVERLAY (unless already set)
+real_twin_overlay: config/overlays/real-twin   # --real-twin adds this to BRAIN_CONFIG_OVERLAY (after any overlay already set)
 twin_bridge: src.twin_bridge   # --real-twin: the REAL Twin over MCP instead of the mock Twin (config/twin-bridge.yaml)

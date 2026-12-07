@@ -9,7 +9,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
-RUN useradd --create-home --uid 10001 brain && mkdir -p /app/logs logs && chown -R brain /app/logs logs
+# logs are writable by any user id: compose may run the container as the host user (BRAIN_UID) so it can read
+# the 0600 secrets that tools/setup.py writes
+RUN useradd --create-home --uid 10001 brain && mkdir -p /app/logs logs && chown -R brain /app/logs logs \
+    && chmod 1777 /app/logs logs
 USER brain
 
 # Docker overlay: broker host = the compose service, Ollama on the host machine, servers on 0.0.0.0

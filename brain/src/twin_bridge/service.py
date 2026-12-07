@@ -60,6 +60,12 @@ class BridgeService:
         self._cmd_prefix = self.cfg["mqtt"]["cmd_topic"].removesuffix("+")
         self.max_age = float(self.cfg["mqtt"]["max_command_age_s"])
         self.stats = {"readings": 0, "calls": 0, "commands": 0, "refused": 0, "skipped": 0}
+        # full: both directions. commands_only: another publisher (e.g. the Twin team's Brain link) owns
+        # twin/meta, readings, calls and twin/status; the bridge only carries commands and their acks.
+        self.mode = str(self.cfg.get("mode", "full"))
+        if self.mode not in ("full", "commands_only"):
+            raise ValueError(f"twin-bridge mode must be full or commands_only, got {self.mode!r}")
+        self.publishes_city = self.mode == "full"
 
     # --- sealing and topics ---------------------------------------------------------------
 
@@ -102,6 +108,8 @@ class BridgeService:
             if self.map is None:
                 return
             self.online = True
+            if not self.publishes_city:                   # commands_only: the city and status are not ours
+                return
             self._send("twin_status", self._base(status="online"), True)
             self._send("meta", self._base(**self.map.meta()), True)
             now = self.clock()
@@ -112,7 +120,8 @@ class BridgeService:
         with self._lock:
             if self.online:
                 self.online = False
-                self._send("twin_status", self._base(status="offline"), True)
+                if self.publishes_city:
+                    self._send("twin_status", self._base(status="offline"), True)
                 self.log.warning("twin_offline", reason=reason)
 
     # --- readings and calls --------------------------------------------------------------
@@ -133,6 +142,9 @@ class BridgeService:
             if self.last_tick is not None and tick == self.last_tick:
                 return 0                                  # this tick was relayed already
             self.last_tick = tick
+            if not self.publishes_city:                   # commands_only: the poll only tracks the Twin's liveness
+                self._free_units()
+                return 0
             sent = 0
             for r in batch.get("readings", []):
                 sent += self._reading(r, tick) + self._maybe_call(r, tick)

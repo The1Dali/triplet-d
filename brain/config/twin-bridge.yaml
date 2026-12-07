@@ -10,6 +10,13 @@
 #
 # Every name below is a translation between the two contracts. Change it here, never in code.
 
+# full: both directions (city, readings, calls, status AND commands, acks).
+# commands_only: another publisher owns twin/meta, readings, calls and twin/status (for example the Twin team's
+#   Brain link, PR #8); the bridge still reads the Twin's city to translate commands, and only carries brain/cmd ->
+#   preview_action + actuate -> twin/actuator, twin/unit acks. No Last Will. The other publisher must announce the
+#   SAME actuator and unit ids as `actuators` and `units` below, or the Brain sends commands this bridge does not know.
+mode: full                            # env TWIN_BRIDGE_MODE wins
+
 twin:
   url: http://127.0.0.1:8000          # env TWIN_URL wins
   key_env: TWIN_KEY_CITY_BRAIN        # the Twin's key for the Brain (given by the Twin team)

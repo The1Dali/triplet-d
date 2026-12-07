@@ -83,6 +83,7 @@ async def run(service: BridgeService, cfg: dict[str, Any], stop: asyncio.Event,
     url = os.environ.get("TWIN_URL") or tcfg["url"]
     key = twin_key(cfg)
     poll_s, offline_after = float(tcfg["poll_s"]), float(tcfg["offline_after_s"])
+    last_error: str | None = None
     while not stop.is_set():
         try:
             async with TwinSession(url, key, float(tcfg["call_timeout_s"])) as twin:
@@ -90,6 +91,7 @@ async def run(service: BridgeService, cfg: dict[str, Any], stop: asyncio.Event,
                 actions = await twin.call("list_actions", {})
                 clock = await twin.call("get_clock", {})
                 service.load_city(nodes, actions, clock.get("run_id"))
+                last_error = None
                 failing_since: float | None = None
                 worker = asyncio.create_task(_commands(twin, service, pending))
                 try:
@@ -109,11 +111,22 @@ async def run(service: BridgeService, cfg: dict[str, Any], stop: asyncio.Event,
                 finally:
                     worker.cancel()
         except Exception as e:                            # Twin down or restarted: offline, then try again
-            service.set_offline(f"{type(e).__name__}: {e}")
+            reason = _cause(e)
+            if reason != last_error:                      # say why, once per new reason (e.g. HTTP 421: the
+                service.log.warning("twin_unreachable", url=url, error=reason)   # Twin refuses our Host name)
+                last_error = reason
+            service.set_offline(reason)
             try:
                 await asyncio.wait_for(stop.wait(), 2.0)
             except TimeoutError:
                 pass
+
+
+def _cause(e: BaseException) -> str:
+    """The innermost error of an exception group (the MCP client wraps everything in TaskGroups)."""
+    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+        e = e.exceptions[0]
+    return f"{type(e).__name__}: {e}"[:300]
 
 
 async def _commands(twin: TwinSession, service: BridgeService, pending: asyncio.Queue) -> None:
@@ -123,7 +136,9 @@ async def _commands(twin: TwinSession, service: BridgeService, pending: asyncio.
 
 
 def main() -> None:
-    cfg = config.load("twin-bridge")
+    cfg = dict(config.load("twin-bridge"))
+    if os.environ.get("TWIN_BRIDGE_MODE"):
+        cfg["mode"] = os.environ["TWIN_BRIDGE_MODE"]
     security = config.load("security")
     text = config.read_secret(security["hmac_keys"]["twin"])
     if not text:
@@ -151,8 +166,9 @@ def main() -> None:
         if job is not None:
             loop.call_soon_threadsafe(pending.put_nowait, job)
 
-    client = BridgeMqtt(cfg["mqtt"]["client_id"], will=(service.status_topic(), service.status_payload("offline"), 1, True),
-                        logger=log)
+    # the Last Will says "Twin offline": only when this bridge is the one that says the Twin is online
+    will = (service.status_topic(), service.status_payload("offline"), 1, True) if service.publishes_city else None
+    client = BridgeMqtt(cfg["mqtt"]["client_id"], will=will, logger=log)
     client.on_message = on_message
     client.on_connected.append(service.announce)
     for topic, qos in service.subscriptions():
@@ -164,9 +180,10 @@ def main() -> None:
     try:
         loop.run_until_complete(run(service, cfg, stop, pending))
     finally:
-        info = client.publish(service.status_topic(), service.status_payload("offline"), 1, True)
-        if client.connected.is_set():
-            info.wait_for_publish(timeout=2)
+        if service.publishes_city:
+            info = client.publish(service.status_topic(), service.status_payload("offline"), 1, True)
+            if client.connected.is_set():
+                info.wait_for_publish(timeout=2)
         client.stop()
         loop.close()
         log.info("bridge_stopped", **service.stats)
