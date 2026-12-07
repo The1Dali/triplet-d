@@ -19,7 +19,8 @@ Checks (about 7 min in all):
   calm     60 s of normal city: no incident, no command, no rejected message
   fake     WAT-01 reports 180 cm (above the flood alert): no flood, no valve command
   stuck    TRF-03 speed frozen: no incident, no rejected message
-  replay   an old PWR-03 reading re-sent: no incident, no rejected message, the Brain still gets readings
+  replay   an old PWR-03 reading re-sent: no incident, the Brain refuses that reading (and only it), the
+           other readings keep flowing
   jam      real_jam at TRF-01: traffic_jam in industrial; with actuators also priority sent, acked, effect seen
            on the signal's own speed sensor
   restart  (only with --twin-stop-cmd / --twin-start-cmd) the Brain sees the Twin offline, then online, gets the
@@ -143,7 +144,16 @@ class Runner:
                                              "duration_ticks": 30})
         await asyncio.sleep(40)
         self.check("replay: no incident", not self.logs.incidents(t0), self.logs.incidents(t0) or "none")
-        self.check("replay: no rejected message", not self.logs.rejected(t0), f"{len(self.logs.rejected(t0))} rejected")
+        # agreed with the Twin team (PR #8): a replayed reading is sent unchanged (old id, old time), so the
+        # Brain's input refuses it; nothing else may be refused
+        rej = self.logs.rejected(t0)
+        mine = [r for r in rej if "pwr-03-load-kw" in (r.get("topic") or "")]
+        others = [r for r in rej if r not in mine]
+        self.check("replay: the replayed reading is refused by the Brain (E_STALE / E_REPLAY)",
+                   bool(mine) and all(r.get("code") in ("E_STALE", "E_REPLAY") for r in mine),
+                   f"{len(mine)} refused, codes {sorted({r.get('code') for r in mine}) or '-'}")
+        self.check("replay: no other message refused", not others,
+                   f"{len(others)} others" + (f", e.g. {others[0].get('code')} {others[0].get('topic')}" if others else ""))
         rates = self.logs.accepted_rate(t0)
         ref = before[0] if before else None
         low = min(rates) if rates else None

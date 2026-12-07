@@ -82,8 +82,10 @@ Limits, to agree with the other teams:
   works while the Twin runs with `tokens.mode: unsigned`.
 - **Units:** the Twin has no unit ids, only counts per type at the dispatch centre (EMG-05). The bridge declares two
   units per type and sets a dispatched unit free again after `units.busy_s`.
-- **Timestamps:** the Twin stamps readings with its simulated clock; the bridge restamps them when it relays them and
-  keeps the Twin's time in `twin_time`.
+- **Timestamps and ids:** each reading keeps the Twin's reading id, its tick as `seq`, and its age. The Twin may run on
+  its simulated clock, so the bridge moves each reading's time onto the wall clock by the offset measured on every batch
+  (`timestamps: keep_age`). A reading the Twin re-sends 30 s late (replay) therefore reaches the Brain 30 s old and the
+  input refuses it (`E_STALE` / `E_REPLAY`), as agreed with the Twin team on PR #8. The Twin's own time stays in `twin_time`.
 - **Ports:** the Brain uses 8090 (timeline) and 8095 (graph API); the Twin uses 8000 (MCP) and 8080 (its dashboard), so both run side by side with their defaults.
 - **Tuning:** `--real-twin` also loads `config/overlays/real-twin/`, after any overlay already in `BRAIN_CONFIG_OVERLAY` (a comma-separated list, merged in order; Docker uses `docker,real-twin`). The real Twin's
   sensors are much quieter than the mock's, so detection there needs a real change before a z-score counts (`min_dev_frac`),
@@ -93,10 +95,16 @@ Limits, to agree with the other teams:
 - **Effect check:** the bridge lists each actuator's own sensors (`near` in `twin/meta`), so a signal's effect is checked on
   the speed at its own node, not on any speed sensor of the zone.
 
-**Commands only.** When another publisher owns the Twin's readings (for example the Twin team's Brain link, PR #8),
-run the bridge with `mode: commands_only` in `config/twin-bridge.yaml` (or `TWIN_BRIDGE_MODE=commands_only`). It then
-publishes no city, readings, calls or Twin status and has no Last Will; it only carries `brain/cmd/*` to the Twin and
-publishes the acks. The other publisher must announce the same actuator and unit ids, or the Brain refuses the acks.
+**Who publishes what.** Two settings in `config/twin-bridge.yaml` (or `TWIN_BRIDGE_PUBLISH_CITY` /
+`TWIN_BRIDGE_PUBLISH_READINGS`); commands and their acks are always carried:
+
+| Setting | What the bridge sends | Turn it off when |
+|---|---|---|
+| `publish_city` | `twin/meta`: zones, sensors, and the actuator and unit ids it accepts commands for | the other publisher announces the same actuators and units |
+| `publish_readings` | readings, calls, `twin/status` and its Last Will | the other publisher sends the readings (the Twin team's Brain link, PR #8) |
+
+`mode` is a shortcut: `full` = both on, `commands_only` = both off. While the Twin team's link announces no actuators,
+run `publish_city: true, publish_readings: false`.
 
 **Live checks against the real Twin** (`tools/real_twin_check.py`, about 7 min, exit code 0 = all passed). They start the
 Twin's own scenarios and read the Brain's module logs; they work with either publisher.

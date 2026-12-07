@@ -60,12 +60,24 @@ class BridgeService:
         self._cmd_prefix = self.cfg["mqtt"]["cmd_topic"].removesuffix("+")
         self.max_age = float(self.cfg["mqtt"]["max_command_age_s"])
         self.stats = {"readings": 0, "calls": 0, "commands": 0, "refused": 0, "skipped": 0}
-        # full: both directions. commands_only: another publisher (e.g. the Twin team's Brain link) owns
-        # twin/meta, readings, calls and twin/status; the bridge only carries commands and their acks.
+        # What the bridge publishes besides the acks of the commands it carries (always on):
+        #   publish_city      twin/meta (zones, sensors, the actuator and unit ids the command path accepts)
+        #   publish_readings  readings, calls, twin/status and its Last Will (whoever delivers the readings
+        #                     knows whether the Twin is alive)
+        # `mode` is a shortcut: full = both on, commands_only = both off (another publisher, e.g. the Twin
+        # team's Brain link, owns them). An explicit publish_city / publish_readings wins over the mode.
         self.mode = str(self.cfg.get("mode", "full"))
         if self.mode not in ("full", "commands_only"):
             raise ValueError(f"twin-bridge mode must be full or commands_only, got {self.mode!r}")
-        self.publishes_city = self.mode == "full"
+        default = self.mode == "full"
+        self.publishes_city = _flag(self.cfg.get("publish_city"), default)
+        self.publishes_readings = _flag(self.cfg.get("publish_readings"), default)
+        # Readings keep the Twin's reading id and their age (timestamps: keep_age), so a replayed or late
+        # reading reaches the Brain as old as it really is and its input refuses it (E_STALE / E_REPLAY).
+        self.timestamps = str(self.cfg.get("timestamps", "keep_age"))
+        if self.timestamps not in ("keep_age", "twin", "relay"):
+            raise ValueError(f"timestamps must be keep_age, twin or relay, got {self.timestamps!r}")
+        self._offset_s = 0.0                                    # wall clock - Twin clock, per batch (keep_age)
 
     # --- sealing and topics ---------------------------------------------------------------
 
@@ -108,9 +120,10 @@ class BridgeService:
             if self.map is None:
                 return
             self.online = True
-            if not self.publishes_city:                   # commands_only: the city and status are not ours
+            if self.publishes_readings:
+                self._send("twin_status", self._base(status="online"), True)
+            if not self.publishes_city:                   # the city (and its units) is announced by someone else
                 return
-            self._send("twin_status", self._base(status="online"), True)
             self._send("meta", self._base(**self.map.meta()), True)
             now = self.clock()
             for uid in self.map.units:                    # unit states (retained), so the Brain knows they are free
@@ -120,7 +133,7 @@ class BridgeService:
         with self._lock:
             if self.online:
                 self.online = False
-                if self.publishes_city:
+                if self.publishes_readings:
                     self._send("twin_status", self._base(status="offline"), True)
                 self.log.warning("twin_offline", reason=reason)
 
@@ -142,17 +155,30 @@ class BridgeService:
             if self.last_tick is not None and tick == self.last_tick:
                 return 0                                  # this tick was relayed already
             self.last_tick = tick
-            if not self.publishes_city:                   # commands_only: the poll only tracks the Twin's liveness
+            if not self.publishes_readings:               # the poll then only tracks the Twin's liveness
                 self._free_units()
                 return 0
+            self._offset_s = self._clock_offset(batch)
             sent = 0
             for r in batch.get("readings", []):
                 sent += self._reading(r, tick) + self._maybe_call(r, tick)
             self._free_units()
             return sent
 
+    def _clock_offset(self, batch: dict[str, Any]) -> float:
+        """Wall clock minus the Twin's clock at this batch (0 when the Twin runs on the live clock)."""
+        t = _epoch(batch.get("time"))
+        return self.clock() - t if t is not None else 0.0
+
     def _stamp(self, r: dict[str, Any]) -> str:
-        return r["timestamp"] if self.cfg.get("timestamps") == "twin" else iso_utc(self.clock())
+        """keep_age: the Twin's time moved onto the wall clock, so a reading 30 s old stays 30 s old.
+        twin: the Twin's time as it is (only with clock.start: now). relay: the time we relay it (hides age)."""
+        if self.timestamps == "twin":
+            return r["timestamp"]
+        t = _epoch(r.get("timestamp"))
+        if self.timestamps == "relay" or t is None:
+            return iso_utc(self.clock())
+        return iso_utc(t + self._offset_s)
 
     def _reading(self, r: dict[str, Any], tick: int) -> int:
         relay = self.map.reading(r)
@@ -164,9 +190,10 @@ class BridgeService:
             self.log.warning("reading_out_of_range", sensor_id=relay.sensor_id, value=relay.value,
                              min=route.min, max=route.max, twin_reading_id=r.get("reading_id"))
             return 0
-        body = {"id": f"{self.ids.next()}-{relay.sensor_id}", "timestamp": self._stamp(r), "source": "twin",
+        body = {"id": r.get("reading_id") or f"{self.ids.next()}-{relay.sensor_id}", "timestamp": self._stamp(r),
+                "source": "twin",
                 "sensor_id": relay.sensor_id, "zone_id": relay.zone_id, "type": relay.type, "value": relay.value,
-                "unit": relay.unit, "origin": "simulated", "seq": tick,
+                "unit": relay.unit, "origin": "simulated", "seq": int(r.get("tick", tick)),
                 "twin_reading_id": r.get("reading_id"), "twin_time": r.get("timestamp")}
         self._send("reading", body, False, zone_id=relay.zone_id, type=relay.type, sensor_id=relay.sensor_id)
         self.stats["readings"] += 1
@@ -301,3 +328,19 @@ class BridgeService:
             if result == "done":
                 fields["state"] = action
             self._send("actuator", self._base(actuator_id=target, **fields), True, actuator_id=target)
+
+
+def _flag(value: Any, default: bool) -> bool:
+    """A yes/no setting from YAML or an environment string; None = the default."""
+    if value is None or value == "":
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on")
+    return bool(value)
+
+
+def _epoch(text: Any) -> float | None:
+    try:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp() if text else None
+    except ValueError:
+        return None

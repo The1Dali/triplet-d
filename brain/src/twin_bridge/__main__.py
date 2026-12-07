@@ -137,8 +137,10 @@ async def _commands(twin: TwinSession, service: BridgeService, pending: asyncio.
 
 def main() -> None:
     cfg = dict(config.load("twin-bridge"))
-    if os.environ.get("TWIN_BRIDGE_MODE"):
-        cfg["mode"] = os.environ["TWIN_BRIDGE_MODE"]
+    for env, key in (("TWIN_BRIDGE_MODE", "mode"), ("TWIN_BRIDGE_PUBLISH_CITY", "publish_city"),
+                     ("TWIN_BRIDGE_PUBLISH_READINGS", "publish_readings")):
+        if os.environ.get(env):
+            cfg[key] = os.environ[env]
     security = config.load("security")
     text = config.read_secret(security["hmac_keys"]["twin"])
     if not text:
@@ -167,7 +169,7 @@ def main() -> None:
             loop.call_soon_threadsafe(pending.put_nowait, job)
 
     # the Last Will says "Twin offline": only when this bridge is the one that says the Twin is online
-    will = (service.status_topic(), service.status_payload("offline"), 1, True) if service.publishes_city else None
+    will = (service.status_topic(), service.status_payload("offline"), 1, True) if service.publishes_readings else None
     client = BridgeMqtt(cfg["mqtt"]["client_id"], will=will, logger=log)
     client.on_message = on_message
     client.on_connected.append(service.announce)
@@ -180,7 +182,7 @@ def main() -> None:
     try:
         loop.run_until_complete(run(service, cfg, stop, pending))
     finally:
-        if service.publishes_city:
+        if service.publishes_readings:
             info = client.publish(service.status_topic(), service.status_payload("offline"), 1, True)
             if client.connected.is_set():
                 info.wait_for_publish(timeout=2)

@@ -16,6 +16,13 @@
 #   preview_action + actuate -> twin/actuator, twin/unit acks. No Last Will. The other publisher must announce the
 #   SAME actuator and unit ids as `actuators` and `units` below, or the Brain sends commands this bridge does not know.
 mode: full                            # env TWIN_BRIDGE_MODE wins
+# Explicit settings win over the mode (env TWIN_BRIDGE_PUBLISH_CITY / TWIN_BRIDGE_PUBLISH_READINGS = true / false):
+#   publish_city      twin/meta: zones, sensors, and the actuator and unit ids this bridge accepts commands for.
+#                     Keep it on while the other publisher announces no actuators.
+#   publish_readings  readings, calls, twin/status and its Last Will.
+# Empty = follow the mode. Commands and their acks are always carried.
+publish_city:
+publish_readings:
 
 twin:
   url: http://127.0.0.1:8000          # env TWIN_URL wins
@@ -35,11 +42,13 @@ mqtt:
   cmd_topic: "brain/cmd/+"
   max_command_age_s: 10               # refuse older / future commands
 
-# Timestamps. The Twin stamps readings with its SIMULATED clock (2026-10-05 unless started with clock.start: now),
-# and the Brain refuses anything more than 10 s from its own clock (E_STALE).
-#   relay: stamp each message when the bridge relays it, keep the Twin's time in `twin_time` (default)
-#   twin:  keep the Twin's timestamp (only with clock.start: now and speed 1)
-timestamps: relay
+# Timestamps and ids. Each reading keeps the Twin's own reading id, its tick as seq, and its AGE:
+#   keep_age: the Twin's time moved onto the wall clock (the offset is measured on every batch), so a reading the
+#             Twin re-sends 30 s late (replay) reaches the Brain 30 s old and its input refuses it (E_STALE /
+#             E_REPLAY), as agreed with the Twin team (PR #8). Works with the simulated clock and with clock.start: now.
+#   twin:     the Twin's timestamp as it is (only with clock.start: now and speed 1)
+#   relay:    the time the bridge relays it (the old behaviour: hides a replay, do not use)
+timestamps: keep_age
 
 # Twin zone names -> Brain zone ids (ids must match [a-z0-9-]+). Zones not listed are lowercased, _ -> -.
 # Adjacency is derived from the Twin's node neighbours (two zones are adjacent if a node of one lists a node

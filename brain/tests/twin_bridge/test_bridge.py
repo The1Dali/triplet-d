@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -52,12 +53,21 @@ def load(bridge):
     bridge.load_city(TWIN["nodes"], TWIN["actions"], TWIN["clock"]["run_id"])
 
 
+def _shift(ts: str, seconds: float) -> str:
+    t = datetime.fromisoformat(ts.replace("Z", "+00:00")) + timedelta(seconds=seconds)
+    return t.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def batch(tick, **changes):
-    """The snapshot's readings at another tick, with some values changed: {device_id: value}."""
+    """The snapshot's readings as the Twin would give them at another tick: new reading ids (rd<tick>-...),
+    times moved by (tick - 16) s, some values changed: {device_id[#channel]: value}."""
     b = copy.deepcopy(TWIN["readings"])
-    b["tick"] = tick
+    shift = tick - b["tick"]
+    b["tick"], b["time"] = tick, _shift(b["time"], shift)
     for r in b["readings"]:
         r["tick"] = tick
+        r["timestamp"] = _shift(r["timestamp"], shift)
+        r["reading_id"] = f"rd{tick:07d}-" + r["reading_id"].split("-", 1)[1]
         key = r["device_id"] + (f"#{r['channel']}" if r["channel"] else "")
         if key in changes:
             r["value"] = changes[key]
@@ -341,3 +351,83 @@ def test_unknown_mode_is_refused(clock):
     cfg["mode"] = "readings_only"
     with pytest.raises(ValueError):
         BridgeService(Bus(), key=KEY, cfg=cfg, clock=clock)
+
+
+# --- publish_city / publish_readings ----------------------------------------------------------
+
+def make_bridge(tmp_path, clock, **cfg_over):
+    cfg = copy.deepcopy(CFG)
+    cfg.update(cfg_over)
+    bus = Bus()
+    return BridgeService(bus, key=KEY, cfg=cfg, clock=clock,
+                         logger=EventLogger(f"tbp-{id(tmp_path)}-{len(cfg_over)}")), bus
+
+
+def test_city_on_readings_off(tmp_path, clock):
+    """The Twin team's link sends readings; the bridge keeps twin/meta (the actuator and unit ids)."""
+    bridge, bus = make_bridge(tmp_path, clock, publish_city=True, publish_readings=False)
+    load(bridge)
+    bridge.relay_batch(batch(16))
+    topics = [t for t, *_ in bus.sent]
+    assert "twin/meta" in topics
+    assert not [t for t in topics if t.startswith("city/") or t == "twin/status"]
+    meta = json.loads(json.loads(next(p for t, p, *_ in bus.sent if t == "twin/meta"))["body"])
+    assert meta["actuators"] and meta["units"]
+
+
+def test_readings_on_city_off(tmp_path, clock):
+    bridge, bus = make_bridge(tmp_path, clock, publish_city=False, publish_readings=True)
+    load(bridge)
+    bridge.relay_batch(batch(16))
+    topics = [t for t, *_ in bus.sent]
+    assert "twin/meta" not in topics and "twin/status" in topics
+    assert any(t.startswith("city/") for t in topics)
+
+
+def test_explicit_setting_wins_over_mode(tmp_path, clock):
+    bridge, _ = make_bridge(tmp_path, clock, mode="commands_only", publish_city="true")
+    assert bridge.publishes_city and not bridge.publishes_readings
+
+
+# --- ids and ages kept (no re-stamping) ---------------------------------------------------------
+
+def test_reading_keeps_the_twin_id_and_tick(wire):
+    bridge, bus, brain_bus, flush = wire
+    load(bridge)
+    bus.clear()
+    bridge.relay_batch(batch(16))
+    body = json.loads(json.loads(next(p for t, p, *_ in bus.sent if t.startswith("city/")))["body"])
+    assert body["id"].startswith("rd0000016-") and body["seq"] == 16
+
+
+def test_replayed_reading_reaches_the_brain_old_and_is_refused(wire, clock):
+    """replay_exact: the Twin re-sends a reading 30 ticks old (same id, old tick and time) among fresh ones.
+    The bridge keeps its age, so the Brain's own input refuses it; every other reading is accepted."""
+    bridge, bus, brain_bus, flush = wire
+    load(bridge)
+    flush()
+    for tick in range(16, 47):                                         # 31 s of normal readings, live
+        clock.t += 1
+        bridge.relay_batch(batch(tick))
+        flush()
+    assert errors(brain_bus) == []
+    clock.t += 1
+    b = batch(47)
+    old = batch(17)                                                    # the reading the attacker replays
+    i = next(k for k, r in enumerate(b["readings"]) if r["device_id"] == "PWR-03.load_kw")
+    b["readings"][i] = next(r for r in old["readings"] if r["device_id"] == "PWR-03.load_kw")
+    bridge.relay_batch(b)
+    flush()
+    errs = errors(brain_bus)
+    assert len(errs) == 1 and errs[0]["code"] in ("E_STALE", "E_REPLAY") and "pwr-03-load-kw" in errs[0]["topic"]
+
+
+def test_relay_mode_hides_the_replay(tmp_path, clock):
+    """The old behaviour, kept only as an option: every reading stamped now, the replay looks fresh."""
+    bridge, bus = make_bridge(tmp_path, clock, timestamps="relay")
+    load(bridge)
+    b = batch(47)
+    b["readings"][0]["timestamp"] = _shift(b["readings"][0]["timestamp"], -30)
+    bridge.relay_batch(b)
+    body = json.loads(json.loads(next(p for t, p, *_ in bus.sent if t.startswith("city/")))["body"])
+    assert abs(datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00")).timestamp() - clock.t) < 1
