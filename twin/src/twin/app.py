@@ -66,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     runlog = RunLog(cfg.logging, sim, scenarios, {"seed": cfg.seed, "city_fingerprint": fingerprint(topology),
                                                   "nodes": len(topology.nodes), "tick_seconds": cfg.clock.tick_seconds,
                                                   "twin_version": __version__})
+    runlog.ensure_folders_writable()
     book.recorder = containment.recorder = scenarios.recorder = runlog
     history = open_history(cfg.storage, env_file=TWIN_ROOT / ".env")                  # memory by default; timescale when config says so
     runlog.sink = history.submit_event
