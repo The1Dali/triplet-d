@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 import pytest
 
 from src.common.envelope import body_text, seal_multi
@@ -452,3 +454,48 @@ def test_refused_dispatch_of_a_forgotten_incident_frees_the_unit(svc, bus):
     send(svc, INC, incident("inc-1", "accident", "zone-03", status="closed"))
     send(svc, OUT, outcome("inc-1", d1["id"], unit, "dispatch", "refused"))
     assert unit not in svc.assigned
+
+
+# --- unit limit per incident (units.max_per_incident) ------------------------------------------
+
+def test_medium_jam_gets_no_unit_from_the_llm(svc, bus):
+    """Live run 2026-12-08: the LLM sent both police units to a medium jam. The rules send none."""
+    send(svc, INC, incident("inc-1", "traffic_jam", "zone-03", severity="medium"))
+    send(svc, PROP, proposal("inc-1", [("signal-03", "priority"), ("unit-police-01", "dispatch")]))
+    [d] = bus.decisions()
+    assert ("signal-03", "priority") in actions_of(d)                # the LLM's signal stays (tie with the rules)
+    assert ("unit-police-01", "dispatch") not in actions_of(d)
+
+
+def _scored(svc, inc_msg, actions):
+    """score() of one proposal for an open incident (pure: no decision published)."""
+    send(svc, INC, inc_msg)
+    track = svc.tracks[inc_msg["incident_id"]]
+    return svc.score(track, Proposal.model_validate(proposal(inc_msg["incident_id"], actions)))
+
+
+def test_unit_limit_drops_dispatches_over_the_cap(make_service, scoring_cfg):
+    cfg = copy.deepcopy(scoring_cfg)
+    cfg["units"]["max_per_incident"] = {"accident": {"medium": 1, "high": 2}}
+    svc = make_service(cfg=cfg)
+    res = _scored(svc, incident("inc-1", "accident", "zone-03", severity="medium"),
+                  [("unit-ambulance-02", "dispatch"), ("unit-police-01", "dispatch")])
+    assert any("at most 1 unit(s) for a medium accident" in n for n in res.notes)
+    assert "unit-police-01" not in [b.target_id for b in res.breakdown]
+
+
+def test_unit_limit_zero_drops_every_dispatch(svc):
+    assert svc.cfg["units"]["max_per_incident"]["traffic_jam"]["medium"] == 0      # shipped setting
+    res = _scored(svc, incident("inc-1", "traffic_jam", "zone-03", severity="medium"),
+                  [("signal-03", "priority"), ("unit-police-01", "dispatch")])
+    assert [(a.target_id, a.action) for a in res.actions] == [("signal-03", "priority")]
+    assert any("at most 0 unit(s) for a medium traffic_jam" in n for n in res.notes)
+
+
+def test_no_unit_limit_for_a_type_not_listed(make_service, scoring_cfg):
+    cfg = copy.deepcopy(scoring_cfg)
+    cfg["units"]["max_per_incident"] = {}
+    svc = make_service(cfg=cfg)
+    res = _scored(svc, incident("inc-1", "accident", "zone-03", severity="medium"),
+                  [("unit-ambulance-02", "dispatch"), ("unit-police-01", "dispatch")])
+    assert not any("at most" in n for n in res.notes)

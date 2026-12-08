@@ -77,6 +77,7 @@ class LlmService:
         self.budget_s = float(self.cfg["budget"]["answer_s"])
         self._jobs: queue.PriorityQueue[tuple[int, int, Job]] = queue.PriorityQueue()
         self._latest: dict[str, int] = {}        # incident_id -> latest version (0 = closed)
+        self._asked: dict[str, tuple[int, frozenset[str]]] = {}   # incident_id -> (highest severity, sources) asked
         self._versions = 0
         self._lock = threading.Lock()
         self.status: str | None = None
@@ -129,7 +130,21 @@ class LlmService:
         with self._lock:
             if inc.status == "closed":
                 self._latest[inc.incident_id] = 0          # cancels a pending request
+                self._asked.pop(inc.incident_id, None)
                 return
+            # Scoring decides an incident again only on a higher severity or a new kind of evidence
+            # (config/scoring.yaml decide.redecide_on). An update with neither (e.g. severity high -> medium)
+            # cannot change the decision: asking the model would only spend GPU time and could end in a
+            # timeout (live run 2026-12-08). A new evidence source is enough to ask again.
+            sev = SEVERITY_RANK.get(inc.severity or "", -1)
+            sources = frozenset(e.source_id for e in inc.evidence)
+            prev = self._asked.get(inc.incident_id)
+            if (prev is not None and inc.status == "updated" and self.cfg.get("requests", {}).get("skip_unchanged_updates", True)
+                    and sev <= prev[0] and sources <= prev[1]):
+                self.log.info("llm_update_ignored", incident_id=inc.incident_id,
+                              reason="no higher severity and no new evidence: scoring keeps its decision")
+                return
+            self._asked[inc.incident_id] = (max(sev, prev[0]) if prev else sev, sources | (prev[1] if prev else frozenset()))
             self._versions += 1
             version = self._versions
             self._latest[inc.incident_id] = version

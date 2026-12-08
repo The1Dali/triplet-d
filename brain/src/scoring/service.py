@@ -534,6 +534,8 @@ class ScoringService:
             res.notes.extend(track.rules_notes)
         taken: set[str] = set()
         seen: set[tuple[str, str]] = set()
+        unit_cap = (self.cfg.get("units", {}).get("max_per_incident") or {}).get(inc.type, {}).get(inc.severity)
+        dispatched = 0
         for a in p.actions:
             tid = a.target_id
             if self.city.target_type(tid) is None:
@@ -548,6 +550,10 @@ class ScoringService:
             if tid in track.failed:
                 res.notes.append(f"dropped {tid} (failed before)")
                 continue
+            if self.city.is_unit(tid) and a.action == self.dispatch["action"] and unit_cap is not None:
+                if dispatched >= int(unit_cap):
+                    res.notes.append(f"dropped {a.action} {tid} (at most {unit_cap} unit(s) for a {inc.severity} {inc.type})")
+                    continue
             if self.city.is_unit(tid) and (a.action == self.dispatch["action"] or a.action == self.dispatch["recall"]):
                 if (tid, a.action) in track.issued:
                     pass                                 # already sent for this incident: keep as is
@@ -563,6 +569,8 @@ class ScoringService:
                     a = resolved
                 tid = a.target_id
                 taken.add(tid)
+                if a.action == self.dispatch["action"]:
+                    dispatched += 1
             key = (tid, a.action)
             if key in seen:
                 continue

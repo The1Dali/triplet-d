@@ -84,6 +84,11 @@ units:
   # The Twin refuses a dispatch of a busy unit, so taking it means a `recall` now; the incident
   # is decided again with a dispatch when the unit is free.
   preempt_ratio: 1.5
+  # Most units one incident may take, per incident type and severity (LLM and rules proposals alike);
+  # dispatches over the limit are dropped. Missing type or severity = no limit. Live run 2026-12-08: the
+  # LLM sent both police units to a medium jam next to the real one. rules.yaml sends none for a jam.
+  max_per_incident:
+    traffic_jam: {low: 0, medium: 0, high: 1, critical: 2}
 
 decide:
   budget_s: null                 # wait for the LLM proposal; null = config/llm.yaml budget.answer_s

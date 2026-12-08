@@ -85,6 +85,45 @@ def test_newer_update_replaces_older_request(make_service, bus):
     assert len(backend.prompts) == 1 and "severity critical" in backend.prompts[0].user
 
 
+def _update(**changes):
+    return copy.deepcopy(CASES["B2"]["incident"]) | {"status": "updated"} | changes
+
+
+def test_update_that_cannot_change_the_decision_is_not_asked(make_service, bus):
+    """Live run 2026-12-08: a jam update 'severity high -> medium' timed out in the model, and scoring
+    never decides again on a lower severity anyway."""
+    backend = FakeBackend(answer(("valve-port-up", "open")))
+    service = make_service(backend)
+    feed(service, DATA["city"], CASES["B2"])
+    assert service.process(service.next_job(0)) == "proposal"
+    sev = CASES["B2"]["incident"]["severity"]
+    lower = {"critical": "high", "high": "medium", "medium": "low"}.get(sev, sev)
+    service.handle("brain/internal/incident", json.dumps(_update(severity=lower)))
+    service.handle("brain/internal/incident", json.dumps(_update()))          # same severity, same evidence
+    assert not service.has_jobs() and len(backend.prompts) == 1
+
+
+def test_update_with_new_evidence_is_asked(make_service, bus):
+    backend = FakeBackend(answer(("valve-port-up", "open")))
+    service = make_service(backend)
+    feed(service, DATA["city"], CASES["B2"])
+    service.process(service.next_job(0))
+    ev = copy.deepcopy(CASES["B2"]["incident"]["evidence"])
+    ev.append({**ev[0], "source_id": "new-sensor-99"})
+    service.handle("brain/internal/incident", json.dumps(_update(evidence=ev)))
+    assert service.has_jobs()
+
+
+def test_skip_unchanged_updates_can_be_turned_off(make_service, llm_cfg, bus):
+    cfg = copy.deepcopy(llm_cfg)
+    cfg["requests"]["skip_unchanged_updates"] = False
+    service = make_service(FakeBackend(answer(("valve-port-up", "open"))), cfg=cfg)
+    feed(service, DATA["city"], CASES["B2"])
+    service.process(service.next_job(0))
+    service.handle("brain/internal/incident", json.dumps(_update()))
+    assert service.has_jobs()
+
+
 def test_closed_incident_cancels_pending_request(make_service, bus):
     backend = FakeBackend(answer(("valve-port-up", "open")))
     service = make_service(backend)

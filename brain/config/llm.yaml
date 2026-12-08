@@ -16,6 +16,11 @@ backend:
   health_timeout_s: 2           # how long one check (GET /api/tags) may take
   offline_after_failed_checks: 1   # failed checks in a row before an online LLM goes offline (remote runtime: 2+)
 
+requests:
+  # An incident update with no higher severity and no new evidence source is not sent to the model:
+  # scoring never decides again on it (config/scoring.yaml decide.redecide_on).
+  skip_unchanged_updates: true
+
 budget:
   answer_s: 8                   # time budget from incident received to proposal published (03-llm 4.3)
   context_s: 1                  # max time spent asking the graph for context
