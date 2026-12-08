@@ -146,6 +146,24 @@ def _call_client(key: str, name: str, params: dict) -> dict:
     return parse_client_output(done.stdout)
 
 
+def _call_tool(key: str, tool: str, args: dict) -> dict:
+    """One call to a named Twin tool through the Twin's own example client. The key is never echoed on failure."""
+    payload = json.dumps(args)
+    cmd = [sys.executable, "mocks/example_client.py", "--key", key, "--tool", tool, "--args", payload]
+    try:
+        done = subprocess.run(cmd, cwd=str(_twin_dir()), capture_output=True, text=True, timeout=CLIENT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise TriggerError(f"example_client.py did not answer within {CLIENT_TIMEOUT} s") from None
+    except OSError as e:
+        raise TriggerError(f"could not run example_client.py: {e.strerror or type(e).__name__}") from None
+    if done.returncode != 0:
+        text = ((done.stderr or "") + "\n" + (done.stdout or "")).replace(key, "<key>")
+        useful = [line.strip() for line in text.splitlines() if any(ch.isalnum() for ch in line)]
+        tail = " | ".join(useful[-4:])[:400] if useful else "no details"
+        raise TriggerError(f"example_client.py exited with code {done.returncode}: {tail}")
+    return parse_client_output(done.stdout)
+
+
 def _wait_past(end: int, key: str, max_wait: float) -> None:
     """Ask the live tick every 2 s until it is greater than the scenario's end tick."""
     deadline = time.monotonic() + max_wait
@@ -244,3 +262,132 @@ def main(name: str, argv: list[str] | None = None, env: dict | None = None) -> i
     except TriggerError as e:
         print(str(e), file=sys.stderr)
         return 2
+
+
+TOKEN_ENV_VARS = ("TWIN_KEY_CITY_BRAIN", "TWIN_KEY_GUARDIAN", "MOCK_GUARDIAN_PRIVATE_KEY")
+MOCK_OUTPUT_MAX = 100_000
+LOG_LINE_MAX = 1_000_000
+
+
+def require_signed_twin(key: str) -> None:
+    """Stop unless the Twin checks token signatures, because these scenarios need a real signed token."""
+    listed = _call_tool(key, "list_actions", {})
+    if listed.get("token_mode") != "signed":
+        raise TriggerError("this scenario needs a signed Twin")
+
+
+def mint_token(action: str, targets: list[str], params: dict, idempotency_key: str) -> str:
+    """Ask the mock Guardian for one token. The Guardian key and the private key come from the environment only."""
+    cmd = [
+        sys.executable, "mocks/mock_guardian.py", "token", "--no-log",
+        "--action", action,
+        "--targets", ",".join(targets),
+        "--params", json.dumps(params),
+        "--idempotency-key", idempotency_key,
+    ]
+    try:
+        done = subprocess.run(cmd, cwd=str(_twin_dir()), capture_output=True, text=True, timeout=CLIENT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise TriggerError(f"mock_guardian.py did not answer within {CLIENT_TIMEOUT} s") from None
+    except OSError as e:
+        raise TriggerError(f"could not run mock_guardian.py: {e.strerror or type(e).__name__}") from None
+    if done.returncode != 0:
+        detail = (done.stderr or "").strip().splitlines()
+        tail = detail[-1] if detail else "no details"
+        for name in TOKEN_ENV_VARS:
+            value = os.environ.get(name)
+            if value:
+                tail = tail.replace(value, "<hidden>")
+        raise TriggerError(f"mock_guardian.py exited with code {done.returncode}: {tail[:300]}")
+    if len(done.stdout or "") > MOCK_OUTPUT_MAX:
+        raise TriggerError("mock_guardian.py printed more than expected")
+    try:
+        reply = json.loads(done.stdout)
+    except (json.JSONDecodeError, ValueError):
+        raise TriggerError("mock_guardian.py did not print JSON") from None
+    if not isinstance(reply, dict):
+        raise TriggerError("mock_guardian.py printed JSON that is not an object")
+    token = reply.get("token")
+    if not isinstance(token, str) or token.count(".") != 2:
+        raise TriggerError("mock_guardian.py printed no usable token")
+    return token
+
+
+def send_actuate(key: str, action: str, targets: list[str], params: dict, token: str,
+                 idempotency_key: str) -> dict:
+    """Send one actuate call through the Twin's own example client and return its reply."""
+    args = {
+        "action": action,
+        "targets": list(targets),
+        "params": params,
+        "token": token,
+        "idempotency_key": idempotency_key,
+    }
+    return _call_tool(key, "actuate", args)
+
+
+def tamper_signature(token: str) -> str:
+    """Change one character in the middle of the token's signature part, leaving head and payload alone."""
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise TriggerError("the token does not have three parts")
+    signature = parts[2]
+    if len(signature) < 3:
+        raise TriggerError("the token signature is too short to change in the middle")
+    index = len(signature) // 2
+    replacement = "B" if signature[index] == "A" else "A"
+    parts[2] = signature[:index] + replacement + signature[index + 1:]
+    return ".".join(parts)
+
+
+def wait_ticks(key: str, count: int = 3, max_wait: float = 30.0) -> None:
+    """Poll list until the live tick has moved forward by count ticks."""
+    if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+        raise TriggerError("the tick count must be a whole number of at least 1")
+    start = _call_client(key, "list", {}).get("tick")
+    if not isinstance(start, int) or isinstance(start, bool):
+        raise TriggerError("the client reply to list has no whole-number tick")
+    _wait_past(start + count - 1, key, max_wait)
+
+
+def merge_run_log(run_id: str) -> Path:
+    """Run python -m twin.logmerge for one run id and return the merged log path."""
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "twin.logmerge", run_id],
+            cwd=str(_twin_dir()), capture_output=True, text=True, timeout=LOGMERGE_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        raise TriggerError(f"python -m twin.logmerge did not finish within {LOGMERGE_TIMEOUT} s") from None
+    except OSError as e:
+        raise TriggerError(f"could not run python -m twin.logmerge: {e.strerror or type(e).__name__}") from None
+    if done.returncode != 0:
+        detail = (done.stderr or "").strip().splitlines()
+        tail = detail[-1] if detail else "no details"
+        raise TriggerError(f"python -m twin.logmerge exited with code {done.returncode}: {tail}")
+    log_path = _repo_root() / "logs" / f"{run_id}.jsonl"
+    if not log_path.is_file():
+        raise TriggerError(f"the merged log is missing: {log_path}")
+    return log_path
+
+
+def log_has_action_code(path: Path, idempotency_key: str, code: str) -> bool:
+    """True when the merged log has an action event with this idempotency key and this rejection code."""
+    path = Path(path)
+    if not path.is_file():
+        return False
+    with path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if len(line) > LOG_LINE_MAX:
+                continue
+            try:
+                event = json.loads(line)
+            except (json.JSONDecodeError, ValueError):
+                continue
+            if not isinstance(event, dict) or event.get("event_type") != "action":
+                continue
+            data = event.get("data")
+            if (isinstance(data, dict) and data.get("idempotency_key") == idempotency_key
+                    and data.get("code") == code):
+                return True
+    return False
