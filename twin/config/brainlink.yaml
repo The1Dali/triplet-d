@@ -25,6 +25,10 @@ keys:
 # The city's valve nodes are not announced to the Brain until the Brain team agrees the mapping.
 include_actuators: false
 
+# Send the city description (twin/meta) ourselves. Turn this off when the Brain team's bridge
+# already publishes twin/meta: readings then go out without waiting for a city message.
+publish_city: true
+
 # A reading whose timestamp is further than this from our wall clock means the Twin is not
 # running on the live clock, and nothing from that batch is sent. The first batch then stops
 # the link with: start the Twin with TWIN_CLOCK_START=now.

@@ -161,7 +161,7 @@ class LinkRunner:
             return 0
         self._first_batch = False
 
-        if not self._city_published:
+        if self.cfg.publish_city and not self._city_published:
             await self._publish_city(readings)
             if not self._city_published:                     # never put a reading before the city
                 return 0
