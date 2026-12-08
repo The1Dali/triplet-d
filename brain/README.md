@@ -95,16 +95,18 @@ Limits, to agree with the other teams:
 - **Effect check:** the bridge lists each actuator's own sensors (`near` in `twin/meta`), so a signal's effect is checked on
   the speed at its own node, not on any speed sensor of the zone.
 
-**Who publishes what.** Two settings in `config/twin-bridge.yaml` (or `TWIN_BRIDGE_PUBLISH_CITY` /
-`TWIN_BRIDGE_PUBLISH_READINGS`); commands and their acks are always carried:
+**Who publishes what.** Three settings in `config/twin-bridge.yaml` (or `TWIN_BRIDGE_PUBLISH_CITY` /
+`TWIN_BRIDGE_PUBLISH_READINGS` / `TWIN_BRIDGE_PUBLISH_CALLS`); commands and their acks are always carried:
 
 | Setting | What the bridge sends | Turn it off when |
 |---|---|---|
 | `publish_city` | `twin/meta`: zones, sensors, and the actuator and unit ids it accepts commands for | the other publisher announces the same actuators and units |
-| `publish_readings` | readings, calls, `twin/status` and its Last Will | the other publisher sends the readings (the Twin team's Brain link, PR #8) |
+| `publish_readings` | readings, `twin/status` and its Last Will | the other publisher sends the readings (the Twin team's Brain link, PR #8) |
+| `publish_calls` | emergency calls (`city/{zone}/call`); empty = same as `publish_readings` | the other publisher sends the calls too |
 
-`mode` is a shortcut: `full` = both on, `commands_only` = both off. While the Twin team's link announces no actuators,
-run `publish_city: true, publish_readings: false`.
+`mode` is a shortcut: `full` = all on, `commands_only` = all off. The split agreed on PR #8 / #16 (the Twin team's
+link sends readings and `twin/status` with `publish_city: false`; it announces no actuators and sends no calls):
+`publish_city: true, publish_readings: false, publish_calls: true`.
 
 **Live checks against the real Twin** (`tools/real_twin_check.py`, about 7 min, exit code 0 = all passed). They start the
 Twin's own scenarios and read the Brain's module logs; they work with either publisher.

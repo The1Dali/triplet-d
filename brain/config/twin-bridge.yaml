@@ -16,13 +16,16 @@
 #   preview_action + actuate -> twin/actuator, twin/unit acks. No Last Will. The other publisher must announce the
 #   SAME actuator and unit ids as `actuators` and `units` below, or the Brain sends commands this bridge does not know.
 mode: full                            # env TWIN_BRIDGE_MODE wins
-# Explicit settings win over the mode (env TWIN_BRIDGE_PUBLISH_CITY / TWIN_BRIDGE_PUBLISH_READINGS = true / false):
+# Explicit settings win over the mode (env TWIN_BRIDGE_PUBLISH_CITY / _READINGS / _CALLS = true / false):
 #   publish_city      twin/meta: zones, sensors, and the actuator and unit ids this bridge accepts commands for.
 #                     Keep it on while the other publisher announces no actuators.
-#   publish_readings  readings, calls, twin/status and its Last Will.
+#   publish_readings  readings, twin/status and its Last Will.
+#   publish_calls     emergency calls (city/{zone}/call). Empty = follow publish_readings. Turn it on with
+#                     publish_readings: false while the other publisher sends no calls (Twin's link, PR #8).
 # Empty = follow the mode. Commands and their acks are always carried.
 publish_city:
 publish_readings:
+publish_calls:
 
 twin:
   url: http://127.0.0.1:8000          # env TWIN_URL wins
