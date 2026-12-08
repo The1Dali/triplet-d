@@ -308,8 +308,13 @@ class DetectionService:
                 return None
             if rule.get("require_sudden") and not st.sudden:
                 return None
-            if rule.get("min_drop_frac") and st.drop_frac() < float(rule["min_drop_frac"]):
-                return None
+            if rule.get("min_drop_frac"):
+                # to open an incident the drop must reach min_drop_frac; an open one stays while it is at
+                # least keep_drop_frac (hysteresis: a value hovering at the threshold would close and
+                # reopen the incident every few seconds, live run 2026-12-08)
+                need = float(rule.get("keep_drop_frac", rule["min_drop_frac"]) if is_open else rule["min_drop_frac"])
+                if st.drop_frac() < need:
+                    return None
             min_s = rule.get("min_abnormal_s")
             if min_s and (st.abnormal_since is None or now - st.abnormal_since < float(min_s)):
                 return None

@@ -13,6 +13,8 @@ backend:
   keep_alive: 30m               # keep the model loaded on the GPU between incidents
   warmup: true                  # load the model at start so the first incident is not slow
   health_every_s: 10            # how often llm-status is re-checked
+  health_timeout_s: 2           # how long one check (GET /api/tags) may take
+  offline_after_failed_checks: 1   # failed checks in a row before an online LLM goes offline (remote runtime: 2+)
 
 budget:
   answer_s: 8                   # time budget from incident received to proposal published (03-llm 4.3)

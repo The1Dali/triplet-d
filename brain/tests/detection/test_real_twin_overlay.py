@@ -106,3 +106,33 @@ def test_fire_with_a_call_still_opens(make_city, bus, real_cfg):
     city.call("zone-05", "fire", "smoke from a warehouse")
     city.step(20)
     assert [i["zone_id"] for i in bus.incidents(status="opened", type="fire")] == ["zone-05"]
+
+
+def hovering_jam(n: int, zone: str, stype: str) -> float:
+    """Live run 2026-12-08, trf-04 in port: a jam that drops ~45 %, then hovers between a 20 % and a
+    31 % drop for a minute, right at min_drop_frac (0.3)."""
+    if zone != "zone-03" or n <= 60:
+        return 1.0
+    if n <= 100:
+        return {"traffic_speed": 0.55, "traffic_density": 1.9}.get(stype, 1.0)
+    hover = (0.67, 0.68, 0.67, 0.78, 0.79, 0.78, 0.68, 0.67, 0.80, 0.78)[n % 10]   # 32-33 % / 20-22 % drops
+    return {"traffic_speed": hover, "traffic_density": 1.6}.get(stype, 1.0)
+
+
+@pytest.mark.parametrize("keep", [None, 0.15])
+def test_jam_hovering_at_the_drop_threshold_stays_one_incident(make_city, bus, real_cfg, keep):
+    cfg = copy.deepcopy(real_cfg)
+    rule = cfg["incidents"]["traffic_jam"]["sensors"]["traffic_speed"]
+    if keep is None:
+        rule.pop("keep_drop_frac", None)                 # the old behaviour: one threshold to open and to stay
+    else:
+        assert rule["keep_drop_frac"] == keep            # the shipped setting
+    city = quiet_city(make_city, cfg)
+    city.factors = hovering_jam
+    city.step(220)
+    opened = bus.incidents(status="opened", type="traffic_jam")
+    assert opened and all(i["zone_id"] == "zone-03" for i in opened)
+    if keep is None:
+        assert len(opened) > 1, "without keep_drop_frac the hovering jam closes and reopens (the bug)"
+    else:
+        assert len(opened) == 1

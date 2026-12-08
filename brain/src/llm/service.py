@@ -83,6 +83,7 @@ class LlmService:
         self._slow_in_row = 0                     # consecutive answers over the budget
         self._too_slow = False                    # offline because too slow, not unreachable
         self._last_health = float("-inf")
+        self._failed_checks = 0                   # health checks failed in a row while online
 
     # --- inputs -------------------------------------------------------------------
 
@@ -241,6 +242,16 @@ class LlmService:
         ok, reason = self.backend.health()
         if ok and self._too_slow:
             ok, reason = self._probe()               # reachable is not enough: it must answer in time
+        # A remote runtime (e.g. over a VPN) can miss one check on a network hiccup: while online, it goes
+        # offline only after offline_after_failed_checks failed checks in a row (1 = at once, the default).
+        if ok:
+            self._failed_checks = 0
+        elif self.status == "online":
+            self._failed_checks += 1
+            need = int(self.cfg["backend"].get("offline_after_failed_checks", 1) or 1)
+            if self._failed_checks < need:
+                self.log.warning("llm_health_check_failed", reason=reason, in_a_row=self._failed_checks, of=need)
+                return
         was = self.status
         self.set_status("online" if ok else "offline", reason)
         if ok and was == "offline":

@@ -19,6 +19,10 @@ checks:
 layers:
   # Guardian is marked offline if no verdict arrives for this long (0 = off)
   guardian_silence_s: 30
+  # Twin is marked offline if no reading arrives for this long, even while twin/status says online
+  # (a publisher that keeps its broker connection while the Twin is down). 0 = off; on for the real Twin
+  # (config/overlays/real-twin/input.yaml). The mock Twin pauses its readings in some scenarios.
+  twin_silence_s: 0
   tick_s: 1
   stats_every_s: 30         # log messages/s and time per message (0 = off)
 
