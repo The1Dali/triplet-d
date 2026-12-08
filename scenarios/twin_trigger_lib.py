@@ -39,7 +39,11 @@ def parse_client_output(text: str) -> dict:
         raise TriggerError("the client output does not start with 'is_error:'")
     flag = first[len("is_error:"):].strip()
     if flag.lower() == "true":
-        raise TriggerError("the client reported is_error: True")
+        detail = " ".join(part.strip() for part in lines[1:] if part.strip())
+        key = os.environ.get("TWIN_KEY_SCENARIO", "")
+        if key:
+            detail = detail.replace(key, "<key>")
+        raise TriggerError("the client reported is_error: True" + (": " + detail[:300] if detail else ""))
     body = "\n".join(lines[1:]).strip()
     try:
         reply = json.loads(body)
