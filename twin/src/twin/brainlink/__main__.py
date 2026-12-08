@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from contextlib import AsyncExitStack
 from typing import Any, Callable, Mapping
 
 from pydantic import Field, SecretStr, ValidationError
@@ -27,6 +26,8 @@ from .runner import ClockNotLive, LinkRunner
 
 POLL_SECONDS = 0.5         # how often we ask the Twin for its latest readings (a tick lasts about a second)
 STATUS_EVERY_S = 10.0
+
+log = logging.getLogger("twin.brainlink")
 
 
 class LinkSecret(BaseSettings):
@@ -50,6 +51,7 @@ def status_line(stats: Mapping[str, Any], connected: bool) -> str:
     skipped = {reason: count for reason, count in stats["skipped"].items() if count}
     return (f"Brain link: {'connected' if connected else 'DOWN'} | sent {stats['sent']} | "
             f"skipped {skipped or 0} | stale blocked {stats['stale_blocked']} | "
+            f"late sent {stats['late_sent']} | "
             f"publish errors {stats['publish_errors']} | last tick {stats['last_tick']} | "
             f"observed {stats['observed_range'] or '-'}")
 
@@ -58,6 +60,30 @@ async def _report(runner: LinkRunner, publisher: Any, every: float, printer: Cal
     while True:
         await asyncio.sleep(every)
         printer(status_line(runner.stats(), publisher.connected.is_set()))
+
+
+def _cannot_read(cfg: BrainlinkConfig, exc: BaseException) -> ConfigError:
+    return ConfigError(f"Cannot read the Twin at {cfg.twin.url} ({type(exc).__name__}). "
+                       "Start it first with: TWIN_CLOCK_START=now python -m twin")
+
+
+def _fatal_member(exc: BaseException) -> BaseException | None:
+    """ClockNotLive and ConfigError stop the link, even as a member of an ExceptionGroup."""
+    if isinstance(exc, (ClockNotLive, ConfigError)):
+        return exc
+    if isinstance(exc, BaseExceptionGroup):
+        for member in exc.exceptions:
+            found = _fatal_member(member)
+            if found is not None:
+                return found
+    return None
+
+
+def _leaf_exception(exc: BaseException) -> BaseException:
+    """Walk into the first member of an ExceptionGroup until a plain exception is reached."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    return exc
 
 
 async def run(
@@ -71,19 +97,23 @@ async def run(
     reader_factory: Callable[[str, str], Any] = TwinReader,
     status_every: float = STATUS_EVERY_S,
     printer: Callable[[str], None] = lambda line: print(line, flush=True),
+    poll_seconds: float = POLL_SECONDS,
+    retry_wait_min: float = 1.0,
+    retry_wait_max: float = 10.0,
 ) -> None:
-    """Check the city, connect, loop until stopped. Raises ConfigError or ClockNotLive with a plain message."""
-    async with AsyncExitStack() as stack:
-        try:
-            twin = await stack.enter_async_context(reader_factory(cfg.twin.url, twin_key))
-            theirs = (await twin.health()).get("city_fingerprint")
-        except Exception as exc:
-            raise ConfigError(f"Cannot read the Twin at {cfg.twin.url} ({type(exc).__name__}). "
-                              "Start it first with: TWIN_CLOCK_START=now python -m twin") from None
-        if theirs != fingerprint:
-            raise ConfigError(f"The Twin's city fingerprint is {theirs}, this link was built from {fingerprint}. "
-                              "Both must run the same config/twin.yaml.")
+    """Check the city, connect, loop until stopped. Raises ConfigError or ClockNotLive with a plain message.
 
+    Every Twin session runs in its own task. A session that dies takes only that task with it, so
+    this loop can open a fresh reader and carry on with the same publisher, runner counters and
+    sequence numbers.
+    """
+    publisher: Any = None
+    runner: LinkRunner | None = None
+    reporter: asyncio.Task[None] | None = None
+    ran = 0
+
+    def start_link(twin: Any) -> None:
+        nonlocal publisher, runner, reporter
         publisher = publisher_factory(cfg, keys)             # may refuse: missing CA file or password
         runner = LinkRunner(twin, publisher, cfg, keys, zones)
         loop = asyncio.get_running_loop()
@@ -92,10 +122,75 @@ async def run(
         publisher.on_connected.append(lambda: loop.call_soon_threadsafe(runner.forget_city))
         publisher.start()
         reporter = asyncio.create_task(_report(runner, publisher, status_every, printer))
+
+    async def one_session(first: bool) -> None:
+        nonlocal runner, ran
+        entered = False
+        ran = 0
         try:
-            await runner.run_forever(POLL_SECONDS)
-        finally:
+            async with reader_factory(cfg.twin.url, twin_key) as twin:
+                entered = True
+                try:
+                    theirs = (await twin.health()).get("city_fingerprint")
+                except Exception as exc:
+                    if first:
+                        raise _cannot_read(cfg, exc) from None
+                    raise
+                if theirs != fingerprint:
+                    raise ConfigError(f"The Twin's city fingerprint is {theirs}, this link was built from "
+                                      f"{fingerprint}. Both must run the same config/twin.yaml.")
+                if first:
+                    try:
+                        start_link(twin)
+                    except ConfigError:
+                        raise
+                    except Exception as exc:
+                        raise ConfigError(f"Cannot start the Brain link ({type(exc).__name__}). "
+                                          "Check the broker settings in config/brainlink.yaml.") from None
+                else:
+                    runner.reader = twin
+                while True:
+                    await runner.run_once()
+                    ran += 1
+                    await asyncio.sleep(poll_seconds)
+        except Exception as exc:
+            if first and not entered:                        # opening the very first session failed
+                raise _cannot_read(cfg, exc) from None
+            raise
+
+    wait = retry_wait_min
+    first = True
+    try:
+        while True:
+            task = asyncio.create_task(one_session(first))
+            try:
+                await asyncio.wait({task})
+            except asyncio.CancelledError:                   # Ctrl+C: take the session down with us
+                task.cancel()
+                await asyncio.wait({task})
+                raise
+            first = runner is None
+            if task.cancelled():                             # the session's own background task cancelled it
+                log.warning("Brain link Twin session stopped (%s)", "CancelledError")
+                runs = ran
+            else:
+                exc = task.exception()
+                if exc is not None:
+                    fatal = _fatal_member(exc)
+                    if fatal is not None:
+                        raise fatal
+                    leaf = _leaf_exception(exc)
+                    log.warning("Brain link Twin session failed (%s: %s)", type(leaf).__name__, str(leaf)[:120])
+                runs = ran
+            if runs:
+                wait = retry_wait_min
+            await asyncio.sleep(wait)
+            if not runs:
+                wait = min(wait * 2, retry_wait_max)
+    finally:
+        if reporter is not None:
             reporter.cancel()
+        if publisher is not None:
             await publisher.stop()                           # offline first, then leave
 
 

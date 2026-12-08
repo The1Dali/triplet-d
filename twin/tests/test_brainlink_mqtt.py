@@ -341,10 +341,12 @@ async def test_the_status_line_is_printed_on_schedule(cfg):
 
 
 def test_the_status_line_shows_counters_and_ranges_and_nothing_secret():
-    stats = {"sent": 120, "skipped": {"unknown_sensor": 2, "not_finite": 0}, "stale_blocked": 0, "publish_errors": 1,
-             "last_tick": 14, "observed_range": {"water_level": {"min": 0.2, "max": 0.9}}}
+    stats = {"sent": 120, "skipped": {"unknown_sensor": 2, "not_finite": 0}, "stale_blocked": 0, "late_sent": 3,
+             "publish_errors": 1, "last_tick": 14,
+             "observed_range": {"water_level": {"min": 0.2, "max": 0.9}}}
     line = link_main.status_line(stats, True)
     assert line.startswith("Brain link: connected | sent 120")
+    assert "| stale blocked 0 | late sent 3 |" in line
     assert "'unknown_sensor': 2" in line and "not_finite" not in line     # zero counts are left out
     assert "'water_level': {'min': 0.2, 'max': 0.9}" in line
     assert "DOWN" in link_main.status_line(stats, False)
