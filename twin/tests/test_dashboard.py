@@ -184,6 +184,54 @@ def test_attacks_run_between_start_and_end_and_stop_when_stopped(city):
     assert node_status(next(n for n in topo.nodes if n.node_id == "WAT-01"), running)["attack"] is True
 
 
+INC = {"incident_id": "inc-0001", "kind": "real_jam", "node_id": "TRF-01", "affected_nodes": ["TRF-01"], "spread": 0.5,
+       "start_tick": 10, "start_time": "2026-01-01T00:00:10", "ramp_ticks": 5, "hold_ticks": 10, "fade_ticks": 5, "end_tick": 30}
+
+
+_NO_INCIDENTS_ARG = object()          # a sentinel, so an explicit None is tested as junk data
+
+
+def _jam_started(incidents=_NO_INCIDENTS_ARG):
+    return ev("twin", 1, 3, "scenario", {"phase": "started", "scenario_id": "sc-1", "name": "real_jam", "faults": [],
+                                         "incidents": [INC] if incidents is _NO_INCIDENTS_ARG else incidents})
+
+
+def test_real_incidents_run_between_start_and_end(city):
+    _, topo, _ = city
+    start = _jam_started()
+    assert state_of(topo, [start, ev("twin", 2, 9)]).incidents_running() == []                     # not yet
+    running = state_of(topo, [start, ev("twin", 2, 12)])
+    assert [i["incident_id"] for i in running.incidents_running()] == ["inc-0001"]
+    assert running.attacks() == []                                                                    # a jam is not an attack
+    assert [i["incident_id"] for i in state_of(topo, [start, ev("twin", 2, 29)]).incidents_running()] == ["inc-0001"]
+    assert state_of(topo, [start, ev("twin", 2, 30)]).incidents_running() == []                    # end_tick: first tick no longer affected
+
+
+def test_stopping_a_jam_ends_it_at_the_stop_tick(city):
+    _, topo, _ = city
+    stop = ev("twin", 3, 15, "scenario", {"phase": "stopped", "scenario_id": "sc-1", "faults": [], "incidents": [{**INC, "end_tick": 16}]})
+    st = state_of(topo, [_jam_started(), ev("twin", 2, 12), stop])
+    assert st.incidents_running() == []
+    assert st.scenarios[0]["stopped"] is True
+    assert st.scenarios[0]["incidents"][0]["end_tick"] == 16
+
+
+def test_a_stop_without_incident_data_still_stops_the_jam(city):
+    _, topo, _ = city
+    stop = ev("twin", 3, 15, "scenario", {"phase": "stopped", "scenario_id": "sc-1"})
+    st = state_of(topo, [_jam_started(), ev("twin", 2, 12), stop])
+    assert st.incidents_running() == []
+
+
+@pytest.mark.parametrize("junk", ["garbage", 5, None, [None, 5, {"incident_id": "x"}],
+                                  [{"incident_id": "y", "start_tick": "ten", "end_tick": 30}]])
+def test_malformed_incident_data_is_ignored(city, junk):
+    _, topo, _ = city
+    st = state_of(topo, [_jam_started(junk), ev("twin", 2, 12)])
+    assert st.scenarios[0]["incidents"] == []
+    assert st.incidents_running() == []
+
+
 def test_causes_come_from_ids_reading_ids_tokens_and_keys_and_nothing_is_guessed():
     evs = [ev("twin", 1, 1, "scenario", {"phase": "started"}),
            ev("twin", 2, 2, "reading", {"reading_id": "rd0000002-X"}, caused_by=["twin-000001"]),

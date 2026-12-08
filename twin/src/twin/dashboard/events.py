@@ -28,6 +28,11 @@ def as_list(x: Any) -> list:
     return x if isinstance(x, list) else []
 
 
+def _is_tick(x: Any) -> bool:
+    """A tick number: a whole number, never a bool (True is an int in Python)."""
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
 # ---------------------------------------------------------------------- real clock, system events, sessions
 def wall_time(e: Event) -> datetime | None:
     """The real-clock time an event was written (`wall`, optional in the shared format). None if missing or unreadable.
@@ -260,6 +265,21 @@ class RunState:
                     out.append({**f, "scenario_id": sc["scenario_id"], "name": sc["name"]})
         return out
 
+    def incidents_running(self) -> list[dict[str, Any]]:
+        """Real incidents that are running right now. Mirrors attacks(): start_tick <= tick < end_tick (end_tick is the
+        first tick no longer affected). A stopped scenario is over, even if its end_tick was never updated."""
+        out = []
+        for sc in self.scenarios:
+            if sc.get("stopped"):
+                continue
+            for i in as_list(sc.get("incidents")):
+                if not isinstance(i, dict):
+                    continue
+                start, end = i.get("start_tick"), i.get("end_tick")
+                if _is_tick(start) and _is_tick(end) and start <= self.tick < end:
+                    out.append({**i, "scenario_id": sc.get("scenario_id"), "name": sc.get("name")})
+        return out
+
 
 def resolve_causes(events: list[Event]) -> dict[str, list[str]]:
     """Who caused what. Three ways an event can point at its cause:
@@ -349,7 +369,9 @@ def apply_event(st: RunState, e: Event, cutoffs: dict[str, float]) -> None:
         st.seed = d["seed"]
     elif t == "scenario" and d.get("phase") == "started":
         st.scenarios.append({"scenario_id": d.get("scenario_id"), "name": d.get("name"), "stopped": False,
-                             "faults": [dict(f) for f in as_list(d.get("faults")) if isinstance(f, dict) and "start_tick" in f]})
+                             "faults": [dict(f) for f in as_list(d.get("faults")) if isinstance(f, dict) and "start_tick" in f],
+                             "incidents": [dict(i) for i in as_list(d.get("incidents")) if isinstance(i, dict)
+                                           and _is_tick(i.get("start_tick")) and _is_tick(i.get("end_tick"))]})
     elif t == "scenario" and d.get("phase") == "stopped":
         for sc in st.scenarios:
             if sc["scenario_id"] == d.get("scenario_id"):
@@ -357,6 +379,14 @@ def apply_event(st: RunState, e: Event, cutoffs: dict[str, float]) -> None:
                 ends = {f.get("fault_id"): f.get("end_tick") for f in as_list(d.get("faults")) if isinstance(f, dict)}
                 for f in sc["faults"]:
                     f["end_tick"] = ends.get(f.get("fault_id"), f.get("end_tick"))
+                incident_ends = [(i.get("incident_id"), i.get("end_tick")) for i in as_list(d.get("incidents")) if isinstance(i, dict)]
+                for i in as_list(sc.get("incidents")):
+                    if not isinstance(i, dict):
+                        continue
+                    for incident_id, end in incident_ends:
+                        if incident_id == i.get("incident_id") and _is_tick(end):
+                            i["end_tick"] = end
+                            break
     elif t == "escalation":
         st.escalations.append(e)
     elif t == "partner_failure":

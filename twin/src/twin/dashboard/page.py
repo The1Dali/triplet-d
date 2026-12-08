@@ -383,6 +383,28 @@ def build_page(hub: Hub) -> None:
                         ui.icon("warning" if running else "check_circle", color="red" if running else "grey").classes("text-lg")
                         ui.label(f"{sc['name']} on {f['device_id']}" + (f" = {f['value']:g}" if f.get("value") is not None else "")
                                  + (" (running)" if running else " (stopped)" if sc["stopped"] else " (not started yet)")).classes("text-sm")
+        incidents = [i for sc in st.scenarios for i in as_list(sc.get("incidents")) if isinstance(i, dict)]
+        if incidents:
+            running_incidents = {(r.get("scenario_id"), r.get("incident_id")) for r in st.incidents_running()}
+            with ui.card().classes("w-full"):
+                ui.label("Real incidents").classes("text-lg font-bold")
+                for sc in st.scenarios:
+                    for i in as_list(sc.get("incidents")):
+                        if not isinstance(i, dict):
+                            continue
+                        is_running = (sc.get("scenario_id"), i.get("incident_id")) in running_incidents
+                        if is_running:
+                            how = "running"
+                        elif sc.get("stopped"):
+                            how = "stopped"
+                        elif st.tick < i.get("start_tick", 0):
+                            how = "not started yet"
+                        else:
+                            how = "over"
+                        with ui.row().classes("items-center gap-2"):
+                            ui.icon("warning" if is_running else "check_circle", color="red" if is_running else "grey").classes("text-lg")
+                            ui.label(f"Real jam at {i.get('node_id')}, {len(as_list(i.get('affected_nodes')))} nodes affected, "
+                                     f"ticks {i.get('start_tick')} to {i.get('end_tick')} ({how})").classes("text-sm")
         with ui.card().classes("w-full" + (" border-red-500" if st.escalations else "")):
             ui.label("Needs a person").classes("text-lg font-bold")
             if not st.escalations:

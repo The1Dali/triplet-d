@@ -86,6 +86,7 @@ def same(a, b):
     assert {k: vars(v) for k, v in a.devices.items()} == {k: vars(v) for k, v in b.devices.items()}
     assert a.scenarios == b.scenarios and a.escalations == b.escalations and a.failures == b.failures
     assert a.attacks() == b.attacks()
+    assert a.incidents_running() == b.incidents_running()
 
 
 # ---------------------------------------------------------------- incremental state equals the full rebuild
