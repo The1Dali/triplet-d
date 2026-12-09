@@ -1,0 +1,4 @@
+{"ts": "2026-12-09T12:24:06.680Z", "level": "WARNING", "module": "twin-bridge", "event": "mqtt_disconnected", "reason": "Normal disconnection"}
+{"ts": "2026-12-09T12:24:06.681Z", "level": "INFO", "module": "twin-bridge", "event": "bridge_stopped", "readings": 47616, "calls": 0, "commands": 2, "refused": 0, "skipped": 0}
+{"ts": "2026-12-09T12:24:12.984Z", "level": "INFO", "module": "twin-bridge", "event": "mqtt_connected", "host": "127.0.0.1", "subscriptions": 1}
+{"ts": "2026-12-09T12:24:13.016Z", "level": "INFO", "module": "twin-bridge", "event": "city_loaded", "run_id": "run-42-001", "zones": 6, "sensors": 93, "actuators": 14, "units": 6}

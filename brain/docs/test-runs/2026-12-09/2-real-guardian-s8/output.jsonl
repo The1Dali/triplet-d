@@ -1,0 +1,6 @@
+{"ts": "2026-12-09T12:24:06.301Z", "level": "WARNING", "module": "brain-output", "event": "mqtt_disconnected", "reason": "Normal disconnection"}
+{"ts": "2026-12-09T12:24:06.301Z", "level": "INFO", "module": "brain-output", "event": "output_stopped", "sent": 2, "refused": 2, "acknowledged": 2, "failed": 0, "retried": 0}
+{"ts": "2026-12-09T12:24:12.576Z", "level": "INFO", "module": "brain-output", "event": "output_started", "subscriptions": ["brain/internal/meta", "brain/internal/decision", "brain/internal/incident", "brain/internal/ack", "brain/internal/reading", "brain/internal/quarantine/+", "brain/internal/trust/+", "brain/internal/layer-status/+"]}
+{"ts": "2026-12-09T12:24:12.623Z", "level": "INFO", "module": "brain-output", "event": "mqtt_connected", "host": "127.0.0.1", "subscriptions": 8}
+{"ts": "2026-12-09T12:24:12.687Z", "level": "WARNING", "module": "brain-output", "event": "safe_mode_on", "reason": "guardian/status offline"}
+{"ts": "2026-12-09T12:24:12.974Z", "level": "INFO", "module": "brain-output", "event": "safe_mode_off"}

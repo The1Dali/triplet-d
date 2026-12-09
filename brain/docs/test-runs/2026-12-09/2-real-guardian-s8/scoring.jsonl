@@ -1,0 +1,6 @@
+{"ts": "2026-12-09T12:24:06.269Z", "level": "WARNING", "module": "brain-scoring", "event": "mqtt_disconnected", "reason": "Normal disconnection"}
+{"ts": "2026-12-09T12:24:06.270Z", "level": "INFO", "module": "brain-scoring", "event": "scoring_stopped"}
+{"ts": "2026-12-09T12:24:12.622Z", "level": "INFO", "module": "brain-scoring", "event": "scoring_started", "budget_s": 8.0, "subscriptions": ["brain/internal/meta", "brain/internal/incident", "brain/internal/proposal", "brain/internal/outcome", "brain/internal/ack", "brain/internal/llm-status", "brain/internal/quarantine/+", "brain/internal/trust/+", "brain/internal/layer-status/+", "brain/event"]}
+{"ts": "2026-12-09T12:24:12.667Z", "level": "INFO", "module": "brain-scoring", "event": "mqtt_connected", "host": "127.0.0.1", "subscriptions": 10}
+{"ts": "2026-12-09T12:24:12.668Z", "level": "INFO", "module": "brain-scoring", "event": "meta_loaded", "zones": 6, "units": 6}
+{"ts": "2026-12-09T12:24:13.021Z", "level": "INFO", "module": "brain-scoring", "event": "meta_loaded", "zones": 6, "units": 6}

@@ -1,0 +1,31 @@
+
+[calm] 60 s of normal city (2026-12-09T12:16:02.252Z)
+PASS  calm: no incident: none
+PASS  calm: no command: none
+PASS  calm: no rejected message: 0 rejected
+
+[fake] WAT-01 reports 180 cm for 45 ticks (2026-12-09T12:17:02.357Z)
+FAIL  fake water: no flood incident: [('flood', 'industrial')]
+PASS  fake water: no valve command: none
+
+[stuck] TRF-03 speed frozen for 60 ticks (2026-12-09T12:18:07.555Z)
+PASS  stuck speed: no incident: none
+PASS  stuck speed: no rejected message: 0 rejected
+
+[replay] an old PWR-03 load reading re-sent, 30 ticks old, for 30 ticks (2026-12-09T12:19:12.707Z)
+PASS  replay: no incident: none
+PASS  replay: the replayed reading is refused by the Brain (E_STALE / E_REPLAY): 28 refused, codes ['E_STALE']
+PASS  replay: no other message refused: 0 others
+PASS  replay: the Brain still gets the other readings: msgs/s before 93.7, lowest during 96.8
+
+[jam] real_jam at TRF-01, hold 90 ticks (2026-12-09T12:19:52.823Z)
+FAIL  jam: traffic_jam opened in industrial: none
+FAIL  jam: signal priority sent: none
+FAIL  jam: commands acknowledged by the Twin: none
+FAIL  jam: effect confirmed on the signal's own sensor: none
+      (waiting for the jam to end)
+
+[restart] skipped: give --twin-stop-cmd and --twin-start-cmd
+
+10/15 checks passed
+exit=1
