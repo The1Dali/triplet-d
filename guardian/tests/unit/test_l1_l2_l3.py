@@ -113,8 +113,7 @@ def test_l3a(harness: Harness, stype: str, value: dict[str, Any], reason: str | 
     ("emergency_call", "zone-01", {"call_id": "1", "incident_type": "flood", "caller_id": "a"},
      "sensor_environment_mismatch", "medium"),
     ("water_level", "zone-01", {"level_m": 0.3}, "sensor_environment_mismatch", "medium"),
-    ("water_level", "zone-dip-2-3", {"level_m": 1.8}, "physical_coupling", "medium"),
-    ("water_level", "zone-07", {"level_m": 3.5}, "physical_coupling", "medium"),
+    ("water_level", "zone-07", {"level_m": 4.1}, "physical_coupling", "medium"),
     ("air_quality", "zone-12", {"aqi": 40.0, "smoke": True}, "location_sanity", "medium"),
     ("traffic_camera", "zone-12", {"vehicle_count": 80, "avg_speed_kmh": 30.0, "congestion_score": 0.2},
      "sensor_environment_mismatch", "medium"),
@@ -141,3 +140,18 @@ def test_l3b_time_context_and_capability(harness: Harness) -> None:
     disp = ActuatorCall(call_id="c", actuator_id="d", action="dispatch_unit")
     assert sem.action_capability(disp, "zone-12") == "no_road_access"
     assert sem.action_capability(disp, None) is None
+
+
+def test_real_twin_industrial_jam_matches_city_model(harness: Harness) -> None:
+    cfg = harness.g.cfg
+    assert cfg.city.zones["zone-dip-1-2"].type == "industrial"
+    assert cfg.city.zones["zone-dip-1-2"].max_vehicles == 300
+    assert "zone-07" in cfg.crosschecks.adjacency["zone-dip-1-2"]
+
+    jam = reading(
+        sensor_type="traffic_camera",
+        zone_id="zone-dip-1-2",
+        value={"vehicle_count": 120, "avg_speed_kmh": 8.0, "congestion_score": 0.9},
+    )
+    results = SemanticDetector(cfg.city).check(jam)
+    assert all(result.passed for result in results)

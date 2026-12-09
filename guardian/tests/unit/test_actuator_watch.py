@@ -46,7 +46,7 @@ async def test_auditor_authorisation(city: Harness) -> None:
     assert (await a.handle(call(trust_ref="verdict-nope"), "brain")).reasons == ["trust_ref_unknown"]
     bad = g.engine.unknown("wl-port-03", "stale", zone_id="zone-07")
     assert "trust_ref_not_trusted" in (await a.handle(call(trust_ref=bad.verdict_id), "brain")).reasons
-    other = g.pipeline.request_verdict("aq-hosp-01")  # zone-03 is not zone-07 or adjacent
+    other = g.pipeline.request_verdict("aq-sea-01")  # zone-12 is not zone-07 or adjacent
     assert "trust_ref_zone_mismatch" in (await a.handle(call(trust_ref=other.verdict_id), "brain")).reasons
     city.clock.advance(31)
     assert "trust_ref_expired" in (await a.handle(call(trust_ref=ref.verdict_id), "brain")).reasons
