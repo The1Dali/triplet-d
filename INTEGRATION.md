@@ -1,7 +1,8 @@
 # Integration
 
-How the three layers connect. State of 8 December 2026, from the three layers' READMEs and Interface Cards. A solid line below has been run together with a
-saved log. A dashed line is an interface that is defined on paper and has not been run end to end.
+How the three layers connect. State of 9 December 2026, incorporating the Brain team's live-run report. Solid lines
+are paths shown working with saved evidence; dashed lines are not yet proven to work. A dashed path may have been
+attempted and failed.
 
 ## Diagram
 
@@ -14,6 +15,7 @@ flowchart LR
   end
   subgraph BRAIN["City Brain (The Architects)"]
     B["Twin bridge"]
+    GB["Guardian bridge"]
     BUS[("MQTT broker, TLS, port 8883")]
     M["Brain modules"]
   end
@@ -23,14 +25,18 @@ flowchart LR
   B -->|"MCP: readings, commands"| T
   L -->|"MQTT, signed envelopes"| BUS
   B -->|"MQTT"| BUS
+  G -->|"WS verdicts; REST status and containment"| GB
+  GB -->|"MQTT verdicts, quarantine, status"| BUS
   BUS --- M
-  R -.->|"POST /v1/readings"| G
-  M -.->|"verdicts, actuator calls"| G
-  G -.->|"POST /tools/action, or MCP"| T
+  R -->|"POST /v1/readings (tested)"| G
+  M -.->|"POST /v1/actuator-calls (not in live run)"| G
+  G -.->|"containment through relay (404 in live run)"| T
 ```
 
-The Twin and the Brain run together over the solid lines (the Brain team's runs, with the Brain's own stand-in for the
-Guardian). The three dashed lines have never run against another team's real code.
+The Twin and Brain previously ran with a stand-in Guardian. On 9 December, the Brain team also ran the real Twin and
+relay against the real Guardian and its new Guardian bridge. The reading/verdict path ran, but the live jam checks
+failed and Guardian containment could not reach the Twin; details are in
+[`brain/docs/test-runs/2026-12-09/README.md`](brain/docs/test-runs/2026-12-09/README.md).
 
 ## Protocol
 
@@ -38,10 +44,10 @@ Guardian). The three dashed lines have never run against another team's real cod
 |---|---|---|---|
 | Brain bridge to Twin | MCP (a tool-calling protocol) over HTTP, port 8000: `get_readings`, `emergency_calls`, `preview_action`, `actuate` | one key per caller (the Brain's is `TWIN_KEY_CITY_BRAIN`); `actuate` also needs a permission token | `brain/README.md`, `twin/README.md` |
 | Twin's Brain link to Brain | MQTT (a publish and subscribe message bus), TLS | broker account and an HMAC (a keyed checksum) on every message | `brain/README.md`, `brain/INTERFACE.md` |
-| Twin's relay to Guardian | `POST /v1/readings` | signed envelope; the API key rule is in the Guardian's card | `guardian/INTERFACE.md` sections 2 to 4 |
-| Guardian to Brain | `WS /v1/ws/verdicts`, `POST /v1/verdicts/request` | API key | `guardian/INTERFACE.md` section 5 |
-| Brain to Guardian | `POST /v1/actuator-calls` | API key | `guardian/INTERFACE.md` section 4.3 |
-| Guardian to Twin | `POST /tools/{action}`, or MCP tool `{action}`, or MQTT `city/tools/{action}` | the Twin's key for the Guardian | `guardian/INTERFACE.md` section 1 |
+| Twin's relay to Guardian | `POST /v1/readings` | Signed envelopes; exercised with the real relay and Guardian on 9 Dec | `guardian/INTERFACE.md` sections 2 to 4; live-run report |
+| Guardian to Brain | `WS /v1/ws/verdicts`, plus `/v1/containment` and `/health` | Bridge verifies verdict signatures; exercised on 9 Dec | Brain `guardian-bridge` and live-run report |
+| Brain to Guardian | `POST /v1/actuator-calls` | API key | `guardian/INTERFACE.md` section 4.3; not part of the 9 Dec live scenario |
+| Guardian to Twin | Containment through the relay's command side | The 9 Dec run got 404; the relay command endpoint is not built | Live-run report; `twin/config/relay.yaml` |
 
 Who sends what to the Brain's message bus when both the Brain's bridge and the Twin's link run: agreed on 8 December,
 the Twin's link sends readings and `twin/status`, the Brain's bridge sends the city description (`twin/meta`), commands
@@ -55,35 +61,34 @@ challenge text. The Brain's bridge sends an unsigned stand-in token, so it only 
 
 ## Open points between the layers
 
-These are the facts that block a run with all three real layers. The first three come from the Guardian team's
-integration report of 8 December, the rest from reading the three layers' files.
+These are the remaining gaps after the 9 December live reading/verdict run.
 
 | Point | What we know | Who settles it |
 |---|---|---|
-| Command route | The Guardian's client calls `POST /tools/{action}` on the Twin. The Twin's relay has no such route (`twin/config/relay.yaml` lists it as later), and the Twin's own tools are MCP (`actuate`). | Guardian and Twin teams |
+| Command route | Guardian containment reached the relay but failed with 404 because its command side is not built. The Twin's own `actuate` tool is MCP. | Guardian and Twin teams |
 | Token issuer | No code that signs permission tokens was found in `guardian/src`: a search on 8 December for `ed25519`, `sign_token` and `mint` found nothing. Only the design PDF mentions it. The search covers those words only. | Guardian team |
-| IDs and zones | A water sensor is `WAT-01.water_level` in the Twin, `wl-wat-01` in the relay's pattern and `wat-01-water-level` in the Brain. The Guardian's policies still hold earlier IDs. The zone names in `twin/config/relay.yaml` are provisional. | all three |
-| Brain to Guardian transport | The Brain's Guardian stand-in speaks MQTT (`brain/config/guardian-mock.yaml`). The Guardian's Interface Card speaks REST and WebSocket. A search of `brain/src`, `brain/config` and `brain/run.py` on 8 December found no use of the Guardian's REST or WebSocket paths (`/v1/verdicts`, `/v1/actuator-calls`, `ws/verdicts`). | Brain and Guardian teams |
+| IDs | The live run used relay IDs such as `wl-wat-01`; the Brain bridge maps these to Brain IDs such as `wat-01-water-level`. Guardian now maps incoming Twin water/flow metadata IDs to those relay-style IDs. The exact metadata-ID path still needs a live rerun. | Twin and Guardian teams |
+| City model | The 9 Dec run used the prior Guardian city config and falsely rejected a real jam. Guardian adjacency and real relay-zone types/ranges have now been updated locally; the Brain team still needs to rerun the live scenario. | Guardian team |
 | Clock | A joint run needs the Twin started with `TWIN_CLOCK_START=now`. | whoever runs it |
 | Start | The Guardian's README expects a root compose file that passes `GUARDIAN_URL`, `TWIN_URL` and `TWIN_HMAC_SECRET`. The Twin names its keys `TWIN_KEY_*`. | all three |
 
 ## One scenario end to end
 
-**Status: the chain below is the design. No run with a saved log exists yet.**
+**Status: the fake-water reading/verdict/Brain-decision path was run on 9 Dec.** The Guardian returned untrusted for
+`wl-wat-01`, isolated it, and raised a spoofing alert. The Brain bridge quarantined `wat-01-water-level`; in the
+second run the Brain opened no incident and sent no valve command. The Guardian's containment call to the Twin failed
+with 404. Full results are in
+[`brain/docs/test-runs/2026-12-09/README.md`](brain/docs/test-runs/2026-12-09/README.md).
 
 A fake reading, caught by the Guardian, so that the Brain does nothing:
 
-1. The Twin shows a congestion index of 95.0 on `SH-05`, a value no sensor really produced. The Twin's index runs from 0 to 100.
-2. The relay forwards it to the Guardian as a congestion score of 0.95 (the Guardian's contract allows 0 to 1). The Guardian returns a verdict with one of its four statuses (trusted, suspect, untrusted, unknown) and a trust score from 0 to 1. Which status it gives depends on which checks fire. This congestion value has not been run against the real Guardian; a fake water level has (`logs/real-guardian-fake-reading-guardian-audit.jsonl`: untrusted, score 0.0).
-3. The Brain sees that the Guardian does not trust the reading, chooses no action, says why and raises an escalation.
-The logged run (`logs/mock-fake-reading-refused-run-42-003.jsonl`) uses the Twin team's stand-in Guardian, which answers with the word "refuse" and a score of 0.15. The three layers have not run together against the real Guardian.
-4. The Twin receives no actuator command, and its state does not change.
+The 9 Dec live report used a real Twin fake-water scenario rather than the earlier `SH-05` stand-in scenario. The
+reading reached the real Guardian through the relay, and the Brain bridge acted on its signed verdict. This proves
+the read/verdict path, not the command path: no Twin command was sent, and Guardian containment returned 404.
 
-On 8 December 2026 a first pass with stand-ins produced the reading, a verdict with a canned score of 0.15, a Brain decision with no chosen action and an escalation, joined by `caused_by` links, every Guardian and Brain event marked `stand_in: true`. The files were not kept, so this is not evidence. This section gets its log name once the run is repeated and saved in `logs/`.
-
-With the real layers, the same chain would use the interfaces above: the relay's `POST /v1/readings`, the Guardian's
-verdict over `WS /v1/ws/verdicts`, and, for an approved action, `POST /v1/actuator-calls` and then a signed permission
-token on the Twin's `actuate` tool. The dashed lines in the diagram are the parts nobody has run.
+The same real run also tested a genuine traffic jam. Guardian falsely classified it as spoofing because its city
+model and neighbour map were stale. The relay-zone adjacency and model bounds have since been corrected in Guardian
+configuration; a rerun is still needed to verify that the jam is corroborated.
 
 ## Words used here
 
