@@ -149,6 +149,18 @@ class QuarantineBody(_External):
     reason: str
 
 
+class GuardianAlertBody(_External):
+    """guardian/alert/{zone_id}: a security alert of the real Guardian (guardian bridge), shown on the timeline.
+    zone_id is the Brain zone, or `city` for an alert without a zone."""
+
+    alert_id: str
+    type: str
+    zone_id: EntityId
+    threat_level: str | None = None
+    summary: str
+    devices: list[str] = []
+
+
 EXTERNAL_MODELS: dict[str, type[_External]] = {
     "meta": MetaBody,
     "reading": ReadingBody,
@@ -159,6 +171,7 @@ EXTERNAL_MODELS: dict[str, type[_External]] = {
     "quarantine": QuarantineBody,
     "twin_status": StatusBody,
     "guardian_status": StatusBody,
+    "guardian_alert": GuardianAlertBody,
 }
 
 

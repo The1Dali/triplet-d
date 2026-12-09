@@ -74,6 +74,7 @@ class GuardianBridge:
         self.verify = bool(self.cfg["guardian"].get("verify_signature", True)) and verdict_key is not None
         self.only_known = bool(self.cfg.get("only_known_sensors", True))
         self.known: set[str] | None = None                 # Brain sensor and device ids from twin/meta
+        self.known_zones: set[str] | None = None           # Brain zone ids from twin/meta
         self._contained: dict[str, str] = {}               # brain device id -> reason, as last sent
         self.status: str | None = None
         self._lock = threading.RLock()
@@ -116,6 +117,7 @@ class GuardianBridge:
         ids |= {u.get("unit_id") for u in body.get("units", [])}
         with self._lock:
             self.known = {i for i in ids if i}
+            self.known_zones = {z.get("zone_id") for z in body.get("zones", []) if z.get("zone_id")}
         self.log.info("city_known", sensors=len(body.get("sensors", [])))
 
     def on_ws(self, msg: dict[str, Any]) -> int:
@@ -123,7 +125,7 @@ class GuardianBridge:
         if kind == "verdict" and isinstance(msg.get("verdict"), dict):
             return self.on_verdict(msg["verdict"])
         if kind == "alert" and isinstance(msg.get("alert"), dict):
-            self.on_alert(msg["alert"])
+            return self.on_alert(msg["alert"])
         return 0
 
     def on_verdict(self, v: dict[str, Any]) -> int:
@@ -159,11 +161,29 @@ class GuardianBridge:
                               brain_ids=brain_ids, reasons=reasons, verdict_id=v.get("verdict_id"))
             return sent
 
-    def on_alert(self, a: dict[str, Any]) -> None:
+    def on_alert(self, a: dict[str, Any]) -> int:
+        """A Guardian alert -> guardian/alert/{brain zone}: the Brain shows it on the timeline. Returns messages sent."""
         self.stats["alerts"] += 1
-        self.log.warning("guardian_alert", alert_id=a.get("alert_id"), type=a.get("type"),
-                         zone_id=self.map.brain_zone(a.get("zone_id")), guardian_zone=a.get("zone_id"),
-                         threat_level=a.get("threat_level"), suggested=a.get("suggested_response"))
+        zone = self.map.brain_zone(a.get("zone_id")) or "city"
+        devices: list[str] = []
+        for ev in a.get("evidence") or []:
+            for did in self.map.brain_devices(str(ev.get("device_id") or ev.get("source") or "")):
+                if did not in devices:
+                    devices.append(did)
+        self.log.warning("guardian_alert", alert_id=a.get("alert_id"), type=a.get("type"), zone_id=zone,
+                         guardian_zone=a.get("zone_id"), threat_level=a.get("threat_level"),
+                         suggested=a.get("suggested_response"), devices=devices)
+        with self._lock:
+            if self.only_known and zone != "city" and (self.known_zones is None or zone not in self.known_zones):
+                return 0                                   # the Brain refuses a zone it does not know
+            topic, qos = self._route("guardian_alert", zone_id=zone)
+            body = self._body(alert_id=str(a.get("alert_id") or "alert"), type=str(a.get("type") or "alert"),
+                              zone_id=zone, threat_level=a.get("threat_level"),
+                              summary=str(a.get("suggested_response") or a.get("type") or "")[:200],
+                              devices=[d for d in devices if self.known is None or d in self.known][:10])
+            self._publish(topic, seal({k: v for k, v in body.items() if v is not None}, self._key), qos, False)
+            self.stats["published"] += 1
+        return 1
 
     def on_containment(self, body: dict[str, Any] | None) -> int:
         """GET /v1/containment -> guardian/quarantine: quarantined for each new device, released for each gone."""
