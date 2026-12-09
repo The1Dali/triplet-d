@@ -129,6 +129,7 @@ class OutputService:
         self._twin_offline_states = set(self.safety_cfg.get("twin_offline_states", ["offline"]))
         self._unverified_trust = float(self.safety_cfg.get("evidence", {}).get("unverified_trust", 1.0))
         self._s4_any = self.safety_cfg.get("s4_scope", "same_action") == "any_action"
+        self._s8_wait_s = float(self.safety_cfg.get("s8_wait_s", 0))
 
         self._lock = threading.RLock()
         self.devices: dict[str, Device] = {}
@@ -137,6 +138,9 @@ class OutputService:
         self.has_meta = False
         self.quarantined: set[str] = set()
         self.trust: dict[str, tuple[str, float | None]] = {}     # sensor_id -> (verdict, score)
+        self.trust_at: dict[str, float] = {}                      # sensor_id -> when that verdict arrived (S8)
+        self.incident_seen: dict[str, float] = {}                 # incident_id -> when it was first seen (S8)
+        self.held: list[tuple[Decision, ProposalAction, Incident | None, float]] = []   # waiting for a verdict (S8)
         self.layers: dict[str, str] = {}
         self.safe_mode: bool | None = None
         self.incidents: dict[str, Incident] = {}
@@ -215,6 +219,13 @@ class OutputService:
                 for c in failed:
                     self._no_effect(c)
                 self._purge(now)
+                held, self.held = self.held, []
+                for d, a, inc, since in held:
+                    if inc is not None and inc.incident_id not in self.incidents:
+                        self.log.info("action_dropped", decision_id=d.id, target_id=a.target_id, action=a.action,
+                                      reason="incident closed while waiting for a Guardian verdict")
+                        continue
+                    self._execute(d, a, self.incidents.get(inc.incident_id, inc) if inc else None, held_since=since)
         except Exception as e:
             self.log.error("output_tick_error", error=repr(e))
 
@@ -245,13 +256,16 @@ class OutputService:
     def _on_trust(self, msg: dict[str, Any]) -> None:
         score = msg.get("trust_score")
         self.trust[msg["sensor_id"]] = (msg["verdict"], float(score) if score is not None else None)
+        self.trust_at[msg["sensor_id"]] = self.clock()
 
     def _on_incident(self, msg: dict[str, Any]) -> None:
         inc, _ = tolerant(Incident, msg)
         if inc.status == "closed":
             self.incidents.pop(inc.incident_id, None)
+            self.incident_seen.pop(inc.incident_id, None)
         else:
             self.incidents[inc.incident_id] = inc
+            self.incident_seen.setdefault(inc.incident_id, self.clock())
 
     def _on_layer(self, msg: dict[str, Any]) -> None:
         layer, status = msg["layer"], msg["status"]
@@ -305,6 +319,7 @@ class OutputService:
 
     def sources(self, d: Decision, inc: Incident | None) -> list[Source]:
         """Evidence of the decision's incident, with Guardian's current verdict applied."""
+        start = self.incident_seen.get(inc.incident_id) if inc else None
         out: list[Source] = []
         seen: set[str] = set()
         for ev in (inc.evidence if inc else []):
@@ -315,7 +330,7 @@ class OutputService:
                 verdict = self.trust.get(ev.source_id)
                 if verdict and verdict[0] == "rejected":
                     trust = 0.0
-            out.append(Source(ev.kind, ev.source_id, trust, stype))
+            out.append(self._with_verdict(Source(ev.kind, ev.source_id, trust, stype), start))
             seen.add(ev.source_id)
         for sid in d.evidence_sensors:
             if sid in seen:
@@ -327,19 +342,30 @@ class OutputService:
                 trust = 0.0
             else:
                 trust = verdict[1] if verdict[1] is not None else 1.0
-            out.append(Source("reading", sid, trust, self.sensors.get(sid, (None, None))[1]))
+            out.append(self._with_verdict(Source("reading", sid, trust, self.sensors.get(sid, (None, None))[1]), start))
             seen.add(sid)
         return out
 
-    def _execute(self, d: Decision, a: ProposalAction, inc: Incident | None) -> None:
+    def _with_verdict(self, s: Source, start: float | None = None) -> Source:
+        """The Guardian's latest verdict on a reading source, its age, and whether it came after the incident
+        started (rule S8: a verdict from before may not cover the reading that opened the incident)."""
+        if s.kind == "reading" and s.source_id in self.trust:
+            at = self.trust_at.get(s.source_id, self.clock())
+            s.verdict = self.trust[s.source_id][0]
+            s.verdict_age_s = self.clock() - at
+            s.verdict_since_start = start is None or at >= start
+        return s
+
+    def _execute(self, d: Decision, a: ProposalAction, inc: Incident | None, held_since: float | None = None) -> None:
         now = self.clock()
         device = self.devices.get(a.target_id)
         key = (a.target_id, "*" if self._s4_any else a.action)
         where = f"{inc.type} at {self._zone(inc.zone_id)}" if inc else f"incident {d.incident_id}"
         label = f"{a.action} {a.target_id} ({where})"
+        sources = self.sources(d, inc)
         refusal = self.rules.check(CheckInput(
             target_id=a.target_id, action=a.action, device=device, has_meta=self.has_meta,
-            quarantined=a.target_id in self.quarantined, sources=self.sources(d, inc),
+            quarantined=a.target_id in self.quarantined, sources=sources,
             guardian_offline=self.guardian_offline() or d.mode == "safe",
             last_sent=self._last_sent.get(key), now=now,
         ))
@@ -347,6 +373,18 @@ class OutputService:
             refusal = Refusal("S5", f"unknown target {a.target_id}")
         if refusal is None and self.rules.on("S7") and self.twin_offline():
             refusal = Refusal("S7", "Twin offline: the command would not be executed")
+        if refusal is not None and refusal.rule == "S8" and self._s8_wait_s > 0 and self.rules.s8_waiting(sources):
+            since = held_since if held_since is not None else now
+            if now - since < self._s8_wait_s:
+                # the Guardian has not judged a reading taken since the incident started yet (the relay sends
+                # every 5-10 s): hold the action until it does, instead of acting on an older verdict
+                if held_since is None:
+                    self.log.info("action_held", decision_id=d.id, target_id=a.target_id, action=a.action,
+                                  detail=refusal.detail, wait_s=self._s8_wait_s)
+                self.held.append((d, a, inc, since))
+                return
+            refusal = Refusal("S8", f"{refusal.detail}; no Guardian verdict after the incident started "
+                                    f"within {self._s8_wait_s:g} s")
         if refusal is not None:
             self._refuse(d, a, refusal, label)
             return

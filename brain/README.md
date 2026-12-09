@@ -141,6 +141,46 @@ BRAIN_UID=$(id -u) BRAIN_CMD="python run.py --real-twin --mocks guardian --mock-
 If the bridge logs `twin_unreachable` with `Server returned an error response`, the Twin is refusing the host name (HTTP 421):
 check `TWIN_MCP_ALLOWED_HOSTS`.
 
+## Connect the real Guardian (guardian bridge)
+
+The real Guardian (`guardian/`, contract 1.0) speaks REST and a WebSocket on port 8100; the Brain listens for
+`guardian/*` on its broker. `src/guardian_bridge/` sits between them and changes nothing in `guardian/`: it reads the
+Guardian with the Brain's API key and speaks on the bus as the Guardian (broker account `guardian`, HMAC key
+guardian-brain), so the input module checks it like the mock Guardian.
+
+| Guardian (REST / WS) | Brain (MQTT) |
+|---|---|
+| `WS /v1/ws/verdicts`, each verdict | `guardian/verdict/{sensor_id}`: `trusted`, `suspect` → `suspicious`, `untrusted` → `rejected`, `unknown` → `suspicious` |
+| verdict `signature` (HMAC with the Guardian's `GUARDIAN_HMAC_KEY`) | checked first: a forged verdict is dropped |
+| `GET /v1/containment` | `guardian/quarantine/{device_id}` quarantined / released |
+| `GET /health` | `guardian/status` online / degraded / offline |
+| alerts on the same WebSocket | logged (`logs/guardian-bridge.jsonl`) |
+
+The Guardian sees the city through the Twin team's relay (`twin/config/relay.yaml`): one camera per traffic node
+(`cam-trf-01` = speed, vehicle count, congestion), water level (`wl-wat-01`) and flow (`fm-wat-01`), in zones named
+`zone-NN`. `config/guardian-bridge.yaml` turns them back into the Brain's ids (`trf-01-avg-speed`, `wat-01-water-level`)
+and zones.
+
+```bash
+# the Twin on the live clock, the Guardian (its own README), then the relay (twin/README.md, "Relay"):
+cd ../twin && python -m twin.relay
+cd ../brain
+export GUARDIAN_BRAIN_API_KEY=...   # the Guardian's BRAIN_API_KEY      (or secrets/guardian-brain-api-key.txt)
+export GUARDIAN_VERDICT_KEY=...     # the Guardian's GUARDIAN_HMAC_KEY  (or secrets/keys/guardian-verdict.key)
+python run.py --real-twin --real-guardian --mock-llm
+```
+
+`--real-guardian` starts the bridge instead of the mock Guardian and adds `config/overlays/real-guardian`, which turns
+on safety rule **S8**: an action is sent only when at least one reading of the incident that the Guardian judges
+(`s8_sensor_types`: traffic and water) has a `trusted` verdict that arrived within `s8_max_age_s` (30 s, the Guardian's
+verdict TTL). That is the Guardian's fail-safe rule (missing, expired or not trusted = not trusted), applied with the
+verdicts it streams, so no extra request is needed before acting. Evidence the Guardian does not judge (power, air
+quality, calls: the relay does not send them) is left to S1 to S6; while the Guardian is offline, S6 decides.
+
+Not covered: commands still go from the Brain to the Twin through the twin bridge, not through the Guardian's
+`POST /v1/actuator-calls`. The Guardian forwards calls to `POST /tools/{action}` with its own actuator names
+(`valve-port-12`, `set_valve_state`), which the real Twin does not have, and the relay's command side is not built.
+
 ## Tests
 
 ```bash
@@ -391,7 +431,7 @@ Unknown ids and paths answer 404 with a JSON body.
 The last gate. Every action of a `brain/internal/decision` goes through the safety rules; what passes becomes a signed command on `brain/cmd/{target_id}`, followed until the Twin acknowledges it and the city reacts.
 
 ```
-decision ─▶ S1..S6 ─refused─▶ outcome refused + brain/event action_refused (red on the timeline)
+decision ─▶ S1..S8 ─refused─▶ outcome refused + brain/event action_refused (red on the timeline)
               │ pass
               ▼
    BrainCommand (brain-000042, correlation_id of the chain), sealed for Twin + Guardian ─▶ brain/cmd/{target} QoS 1
@@ -411,6 +451,8 @@ decision ─▶ S1..S6 ─refused─▶ outcome refused + brain/event action_ref
 | S4 | same action on the same device sent less than 60 s ago (`s4_scope: any_action` widens it to any action) |
 | S5 | action not allowed for the device (actuator `actions`; units `dispatch` / `recall`), or target unknown / no city description yet |
 | S6 | risky action while Guardian is offline (layer status, or `mode: safe` in the decision), unless 2 different **sensor types** agree |
+| S7 | the Twin is offline: nobody would execute the command |
+| S8 | (real Guardian only, `--real-guardian`) no reading of the incident that the Guardian judges has a `trusted` verdict from the last 30 s |
 
 **Counting sources (S3, S6).** Evidence is the incident's evidence list (`brain/internal/incident`) plus the decision's `evidence_sensors`, with Guardian's current verdict applied: a reading counts when its trust is above 0. Each sensor is one source. All the emergency calls of an incident count together as **one** source: detection groups calls by zone, so ten calls from one zone (B7) never replace a second sensor. S6 counts sensor types only; calls never count there.
 

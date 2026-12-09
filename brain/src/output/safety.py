@@ -1,4 +1,4 @@
-"""Safety rules S1-S6 (team plan 05, section 4), pure functions of a snapshot of the city state.
+"""Safety rules S1-S6 (team plan 05, section 4) and S8, pure functions of a snapshot of the city state.
 
 `SafetyRules.check()` returns None when the action may be sent, else a Refusal naming the rule.
 Rules run in order S1..S6 and the first that fails wins, so the reason shown is stable.
@@ -9,6 +9,12 @@ Evidence counting (S3, S6):
 - all emergency calls of an incident (detection groups them per zone) count together as ONE
   source, so a flood of calls from one zone never replaces a second sensor (scenario B7);
 - S6 (Guardian offline) asks for 2 different SENSOR TYPES: calls never count there.
+
+S8 (real Guardian, off by default): the Guardian's contract says "act on trusted, treat missing, expired or not
+trusted as not trusted" (guardian/INTERFACE.md 4.2 and 6). When the incident has reading evidence of a type the
+Guardian judges (s8_sensor_types), at least one of those readings needs a `trusted` verdict that arrived within
+s8_max_age_s (the Guardian's verdict TTL). Evidence the Guardian does not judge (other sensor types, calls) is left
+to the other rules. While the Guardian is offline, S6 decides instead (verdicts then age out by definition).
 """
 
 from __future__ import annotations
@@ -36,6 +42,9 @@ class Source:
     source_id: str
     trust: float
     sensor_type: str | None = None
+    verdict: str | None = None          # the Guardian's latest verdict on this reading (S8)
+    verdict_age_s: float | None = None  # seconds since that verdict arrived
+    verdict_since_start: bool = True    # that verdict arrived after the incident started (S8)
 
 
 @dataclass(slots=True)
@@ -69,8 +78,18 @@ class SafetyRules:
         self.cooldown_s = float(cfg.get("s4_cooldown_s", 60))
         self.min_types = int(cfg.get("s6_min_sensor_types", 2))
         self.risky = list(cfg.get("risky_actions", []))
+        self.s8_max_age_s = float(cfg.get("s8_max_age_s", 30))
+        self.s8_types = set(cfg.get("s8_sensor_types", []))
 
     # --- helpers ------------------------------------------------------------------------
+
+    def s8_waiting(self, sources: list[Source]) -> bool:
+        """S8 failed only because no judged reading has a verdict from after the incident started yet (none of
+        them was found not trusted since): worth waiting for the Guardian's next verdict."""
+        judged = [s for s in sources if s.kind == "reading" and s.sensor_type in self.s8_types]
+        late = [s for s in judged if s.verdict is None or not s.verdict_since_start]
+        bad_since = [s for s in judged if s.verdict_since_start and s.verdict is not None and s.verdict != "trusted"]
+        return bool(late) and not bad_since
 
     def on(self, rule: str) -> bool:
         return self.enabled.get(rule, True)
@@ -141,4 +160,16 @@ class SafetyRules:
             have = ", ".join(sorted(types)) if types else "none"
             return Refusal("S6", f"Guardian offline: risky action needs {self.min_types} different sensor "
                                  f"types, has {len(types)} ({have})")
+
+        if self.on("S8") and not c.guardian_offline:
+            judged = [s for s in c.sources if s.kind == "reading" and s.sensor_type in self.s8_types]
+            fresh = [s for s in judged if s.verdict == "trusted" and s.verdict_age_s is not None
+                     and s.verdict_age_s <= self.s8_max_age_s and s.verdict_since_start]
+            if judged and not fresh:
+                seen = ", ".join(f"{s.source_id} " + (f"{s.verdict} {s.verdict_age_s:.0f} s ago"
+                                                     + ("" if s.verdict_since_start else ", before the incident")
+                                                     if s.verdict is not None else "no verdict")
+                                 for s in judged[:3])
+                return Refusal("S8", f"no fresh trusted Guardian verdict on the evidence "
+                                     f"(within {self.s8_max_age_s:g} s): {seen}")
         return None
