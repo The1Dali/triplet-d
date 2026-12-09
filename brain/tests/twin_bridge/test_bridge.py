@@ -389,6 +389,50 @@ def test_explicit_setting_wins_over_mode(tmp_path, clock):
     assert bridge.publishes_city and not bridge.publishes_readings
 
 
+def test_calls_follow_readings_by_default(tmp_path, clock):
+    bridge, _ = make_bridge(tmp_path, clock, publish_readings=False)
+    assert not bridge.publishes_calls
+    bridge, _ = make_bridge(tmp_path, clock)
+    assert bridge.publishes_calls
+
+
+def test_calls_on_readings_off(tmp_path, clock):
+    """The Twin team's link sends readings but no calls: the bridge keeps the calls (and the city)."""
+    bridge, bus = make_bridge(tmp_path, clock, publish_city=True, publish_readings=False, publish_calls=True)
+    load(bridge)
+    bridge.relay_batch(batch(16, **{"EMG-01.emergency_calls#fire": 3.0}))
+    topics = [t for t, *_ in bus.sent]
+    assert [t for t in topics if t.startswith("city/") and t.endswith("/call")] == ["city/old-town/call"]
+    assert not [t for t in topics if "/sensor/" in t or t == "twin/status"]
+    assert "twin/meta" in topics
+
+
+def test_calls_only_pass_the_brain_input_checks(tmp_path, clock):
+    """A call from a bridge that sends no readings and no twin/status is still accepted by the Brain."""
+    bus, brain_bus = Bus(), Bus()
+    brain = InputService(brain_bus, hmac_keys={"twin": KEY, "guardian": GKEY}, clock=clock,
+                         logger=EventLogger(f"in-c-{id(tmp_path)}", str(tmp_path / "in.jsonl")))
+    cfg = copy.deepcopy(CFG)
+    cfg.update(publish_city=True, publish_readings=False, publish_calls=True)
+    bridge = BridgeService(bus, key=KEY, cfg=cfg, clock=clock, logger=EventLogger(f"tb-c-{id(tmp_path)}"))
+    load(bridge)
+    bridge.relay_batch(batch(16, **{"EMG-01.emergency_calls#fire": 3.0}))
+    for topic, payload, _, _ in bus.sent:
+        brain.handle(topic, payload, False)
+    calls = brain_bus.on("brain/internal/call")
+    assert len(calls) == 1 and calls[0]["zone_id"] == "old-town" and calls[0]["category"] == "fire"
+    assert errors(brain_bus) == []
+
+
+def test_calls_off_readings_on(tmp_path, clock):
+    bridge, bus = make_bridge(tmp_path, clock, publish_calls=False)
+    load(bridge)
+    bridge.relay_batch(batch(16, **{"EMG-01.emergency_calls#fire": 3.0}))
+    topics = [t for t, *_ in bus.sent]
+    assert any("/sensor/" in t for t in topics)
+    assert not [t for t in topics if t.endswith("/call")]
+
+
 # --- ids and ages kept (no re-stamping) ---------------------------------------------------------
 
 def test_reading_keeps_the_twin_id_and_tick(wire):

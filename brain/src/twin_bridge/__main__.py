@@ -138,7 +138,8 @@ async def _commands(twin: TwinSession, service: BridgeService, pending: asyncio.
 def main() -> None:
     cfg = dict(config.load("twin-bridge"))
     for env, key in (("TWIN_BRIDGE_MODE", "mode"), ("TWIN_BRIDGE_PUBLISH_CITY", "publish_city"),
-                     ("TWIN_BRIDGE_PUBLISH_READINGS", "publish_readings")):
+                     ("TWIN_BRIDGE_PUBLISH_READINGS", "publish_readings"),
+                     ("TWIN_BRIDGE_PUBLISH_CALLS", "publish_calls")):
         if os.environ.get(env):
             cfg[key] = os.environ[env]
     security = config.load("security")

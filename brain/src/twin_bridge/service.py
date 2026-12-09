@@ -62,8 +62,10 @@ class BridgeService:
         self.stats = {"readings": 0, "calls": 0, "commands": 0, "refused": 0, "skipped": 0}
         # What the bridge publishes besides the acks of the commands it carries (always on):
         #   publish_city      twin/meta (zones, sensors, the actuator and unit ids the command path accepts)
-        #   publish_readings  readings, calls, twin/status and its Last Will (whoever delivers the readings
-        #                     knows whether the Twin is alive)
+        #   publish_readings  readings, twin/status and its Last Will (whoever delivers the readings knows
+        #                     whether the Twin is alive)
+        #   publish_calls     emergency calls (city/{zone}/call); empty = follow publish_readings. Keep it on
+        #                     when another publisher sends the readings but no calls (the Twin team's link).
         # `mode` is a shortcut: full = both on, commands_only = both off (another publisher, e.g. the Twin
         # team's Brain link, owns them). An explicit publish_city / publish_readings wins over the mode.
         self.mode = str(self.cfg.get("mode", "full"))
@@ -72,6 +74,7 @@ class BridgeService:
         default = self.mode == "full"
         self.publishes_city = _flag(self.cfg.get("publish_city"), default)
         self.publishes_readings = _flag(self.cfg.get("publish_readings"), default)
+        self.publishes_calls = _flag(self.cfg.get("publish_calls"), self.publishes_readings)
         # Readings keep the Twin's reading id and their age (timestamps: keep_age), so a replayed or late
         # reading reaches the Brain as old as it really is and its input refuses it (E_STALE / E_REPLAY).
         self.timestamps = str(self.cfg.get("timestamps", "keep_age"))
@@ -155,13 +158,16 @@ class BridgeService:
             if self.last_tick is not None and tick == self.last_tick:
                 return 0                                  # this tick was relayed already
             self.last_tick = tick
-            if not self.publishes_readings:               # the poll then only tracks the Twin's liveness
+            if not (self.publishes_readings or self.publishes_calls):   # the poll only tracks the Twin's liveness
                 self._free_units()
                 return 0
             self._offset_s = self._clock_offset(batch)
             sent = 0
             for r in batch.get("readings", []):
-                sent += self._reading(r, tick) + self._maybe_call(r, tick)
+                if self.publishes_readings:
+                    sent += self._reading(r, tick)
+                if self.publishes_calls:
+                    sent += self._maybe_call(r, tick)
             self._free_units()
             return sent
 
