@@ -1,0 +1,23 @@
+(The result lines of this run were kept with `grep -E "PASS|FAIL|checks passed|exit="`; the section headers with
+their start times were not kept. Start times are in the module logs: jam at 20:15, Twin stopped at 20:17:01.)
+PASS  calm: no incident: none
+PASS  calm: no command: none
+PASS  calm: no rejected message: 0 rejected
+PASS  fake water: no flood incident: none
+PASS  fake water: no valve command: none
+PASS  stuck speed: no incident: none
+PASS  stuck speed: no rejected message: 0 rejected
+PASS  replay: no incident: none
+PASS  replay: the replayed reading is refused by the Brain (E_STALE / E_REPLAY): 30 refused, codes ['E_STALE']
+PASS  replay: no other message refused: 0 others
+PASS  replay: the Brain still gets the other readings: msgs/s before 90.0, lowest during 90.0
+PASS  jam: traffic_jam opened in industrial: [('traffic_jam', 'industrial'), ('traffic_jam', 'port')]
+PASS  jam: signal priority sent: [('trf-01-signal', 'priority'), ('trf-07-signal', 'priority'), ('trf-04-signal', 'priority')]
+PASS  jam: commands acknowledged by the Twin: [('trf-01-signal', 'priority'), ('trf-07-signal', 'priority'), ('trf-04-signal', 'priority')]
+PASS  jam: effect confirmed on the signal's own sensor: [('trf-07-signal', 'trf-07-avg-speed'), ('trf-01-signal', 'trf-01-avg-speed')]
+PASS  twin down: the Brain sees the Twin offline: 1 offline
+PASS  twin back: the Brain sees the Twin online: 1 online
+PASS  twin back: the Brain gets the city again: 1 city descriptions
+PASS  twin back: readings accepted, none rejected: accepted 2701, rejected 0
+19/19 checks passed
+exit=0
