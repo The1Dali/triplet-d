@@ -140,6 +140,69 @@ def test_retained_verdicts_do_not_count_as_guardian_alive(ready):
     assert ready.bus.on("brain/internal/layer-status/guardian") == []
 
 
+def _twin_silence(ready, seconds=10):
+    ready.service.layers.twin_silence_s = seconds
+    return ready
+
+
+def test_twin_offline_when_readings_stop_although_status_says_online(ready):
+    """Live run 2026-12-08: the Twin's link stays connected while the Twin is down and never says offline."""
+    h = _twin_silence(ready)
+    h.send("twin/status", h.body(status="online"))
+    h.send_reading(2.4)
+    h.clock.t += 9
+    h.service.tick()
+    assert [m["status"] for m in h.bus.on("brain/internal/layer-status/twin")] == ["online"]
+    h.clock.t += 2
+    h.service.tick()
+    last = h.bus.on("brain/internal/layer-status/twin")[-1]
+    assert last["status"] == "offline" and "no reading for 10 s" in last["reason"]
+    assert h.bus.on("brain/event")[-1]["event"] == "layer_offline"
+    # the next reading brings it back (as after a Twin restart)
+    h.send_reading(2.4)
+    statuses = [m["status"] for m in h.bus.on("brain/internal/layer-status/twin")]
+    assert statuses == ["online", "offline", "online"]
+    assert h.bus.on("brain/event")[-1]["event"] == "layer_online"
+
+
+def test_twin_silence_off_by_default(ready):
+    ready.send("twin/status", ready.body(status="online"))
+    ready.send_reading(2.4)
+    ready.clock.t += 300
+    ready.service.tick()
+    assert [m["status"] for m in ready.bus.on("brain/internal/layer-status/twin")] == ["online"]
+
+
+def test_twin_silence_needs_a_first_reading(ready):
+    """No reading yet (Brain started before the Twin): nothing is concluded from silence."""
+    h = _twin_silence(ready)
+    h.send("twin/status", h.body(status="online"))
+    h.clock.t += 60
+    h.service.tick()
+    assert [m["status"] for m in h.bus.on("brain/internal/layer-status/twin")] == ["online"]
+
+
+def test_reported_offline_wins_over_readings(ready):
+    h = _twin_silence(ready)
+    h.send("twin/status", h.body(status="online"))
+    h.send("twin/status", h.body(status="offline"))
+    h.send_reading(2.4)
+    assert h.bus.on("brain/internal/layer-status/twin")[-1]["status"] == "offline"
+
+
+def test_real_twin_overlay_turns_twin_silence_on(monkeypatch):
+    from src.common import config
+    monkeypatch.setenv("BRAIN_CONFIG_OVERLAY", "config/overlays/real-twin")
+    config.load.cache_clear()
+    try:
+        assert config.load("input")["layers"]["twin_silence_s"] == 10
+        monkeypatch.delenv("BRAIN_CONFIG_OVERLAY")
+        config.load.cache_clear()
+        assert config.load("input")["layers"]["twin_silence_s"] == 0
+    finally:
+        config.load.cache_clear()
+
+
 # brain/error and brain/status
 
 def test_error_message_format(ready):

@@ -34,20 +34,30 @@ Publisher = Callable[[str, str, int, bool], None]   # topic, payload, qos, retai
 
 
 class LayerTracker:
-    """Online / offline of Twin and Guardian, from {layer}/status and Guardian's silence."""
+    """Online / offline of Twin and Guardian, from {layer}/status and their silence."""
 
-    def __init__(self, guardian_silence_s: float, now: float):
+    def __init__(self, guardian_silence_s: float, now: float, twin_silence_s: float = 0):
         self.reported: dict[str, str | None] = {"twin": None, "guardian": None}
         self.effective: dict[str, str | None] = {"twin": None, "guardian": None}
         self.guardian_silence_s = guardian_silence_s
+        self.twin_silence_s = twin_silence_s
         self.started = now
         self.last_guardian_msg: float | None = None   # last live verdict / quarantine / status
+        self.last_twin_reading: float | None = None   # last accepted reading
 
     def compute(self, layer: str, now: float) -> tuple[str | None, str | None]:
         """Effective status and reason; (None, None) while nothing is known yet."""
         reported = self.reported[layer]
         if layer == "twin":
-            return reported, None
+            # A publisher that stays connected while the Twin itself is down keeps twin/status "online"
+            # (Twin team's link, live run 2026-12-08): no reading for twin_silence_s also means offline.
+            if (reported != "offline" and self.twin_silence_s and self.last_twin_reading is not None
+                    and now - self.last_twin_reading > self.twin_silence_s):
+                return "offline", f"no reading for {self.twin_silence_s:g} s"
+            if reported is None and self.last_twin_reading is not None and self.effective["twin"] == "offline":
+                return "online", "readings again"
+            return reported, ("readings again" if reported == "online" and self.effective["twin"] == "offline"
+                              and self.twin_silence_s else None)
         if reported == "offline":
             return "offline", "guardian/status offline"
         last = self.last_guardian_msg if self.last_guardian_msg is not None else self.started
@@ -104,7 +114,8 @@ class InputService:
         )
         self.ids = IdGenerator("in")
         self.err_ids = IdGenerator("in-err", width=5)
-        self.layers = LayerTracker(self.cfg["layers"]["guardian_silence_s"], clock())
+        self.layers = LayerTracker(self.cfg["layers"]["guardian_silence_s"], clock(),
+                                   float(self.cfg["layers"].get("twin_silence_s", 0) or 0))
         self._quarantine: dict[str, str] = {}
         self._lock = threading.RLock()
         self._err_budget = (int(clock()), 0)
@@ -134,9 +145,10 @@ class InputService:
             self.stats["busy_s"] += time.perf_counter() - start
 
     def tick(self) -> None:
-        """Called every second: Guardian silence, periodic stats."""
+        """Called every second: Twin and Guardian silence, periodic stats."""
         with self._lock:
             self._refresh_layer("guardian")
+            self._refresh_layer("twin")
             every = self.cfg["layers"].get("stats_every_s", 0)
             now = self.clock()
             elapsed = now - self.stats["since"]
@@ -179,6 +191,10 @@ class InputService:
                 self._event("city_description_received", summary, b.id)
 
         elif a.kind == "reading":
+            if not a.retained:
+                self.layers.last_twin_reading = self.clock()
+                if self.layers.effective["twin"] == "offline":
+                    self._refresh_layer("twin")
             self._internal("reading", InternalReading(
                 id=self.ids.next(), timestamp=utc_now_iso(), correlation_id=b.id,
                 sensor_id=b.sensor_id, zone_id=b.zone_id, type=b.type,

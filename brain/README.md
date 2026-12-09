@@ -53,6 +53,10 @@ laptops connecting over the demo network); `--renew-certs` recreates the certifi
 
 Every module reads `config/*.yaml`. To use another config folder (e.g. a local broker without TLS), set `BRAIN_CONFIG_DIR=/path/to/config`.
 
+**LLM on another machine** (for example a Colab GPU over Tailscale, forwarded to `127.0.0.1:11434`): add
+`BRAIN_CONFIG_OVERLAY=config/overlays/remote-llm`. Its health check then waits 5 s instead of 2 and the LLM goes offline only
+after 2 failed checks in a row, so one slow network round trip does not hand every decision to the rules.
+
 ## Connect the real Twin (twin bridge)
 
 The real Twin (`twin/`) speaks MCP over HTTP; the Brain speaks MQTT. `src/twin_bridge/` sits between them and
@@ -92,6 +96,11 @@ Limits, to agree with the other teams:
   compares traffic speed with the other zones so a jam already running when the Brain starts is not learned as normal
   (`peer_check`), and never opens an incident on one unusual sensor below its alert level (`cap_z_only`). The mock keeps the
   defaults. Tests: `tests/detection/test_real_twin_overlay.py` (each false incident of the live run, with and without the overlay).
+- **Twin silence:** `--real-twin` also turns on `layers.twin_silence_s: 10` (`config/overlays/real-twin/input.yaml`): no reading
+  for 10 s marks the Twin offline even if `twin/status` still says online, and the next reading brings it back. A publisher
+  that keeps its broker connection while the Twin is down (the Twin team's link, live run of 8 Dec) never says offline.
+- **Jam hysteresis:** a traffic jam opens at a 30 % speed drop (`min_drop_frac`) and stays open down to 15 %
+  (`keep_drop_frac`); before, a jam hovering at 30 % closed and reopened every few seconds, each time with a new command.
 - **Effect check:** the bridge lists each actuator's own sensors (`near` in `twin/meta`), so a signal's effect is checked on
   the speed at its own node, not on any speed sensor of the zone.
 

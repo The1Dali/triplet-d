@@ -1,0 +1,7 @@
+# Real-Twin overlay: merged on top of config/input.yaml.
+layers:
+  # The real Twin sends every sensor every second. A publisher can stay connected to the broker while the Twin
+  # itself is down and so never say "offline" (Twin team's Brain link, live run 2026-12-08: the Twin was
+  # stopped 15 s and the Brain still saw it online). 10 s without any reading = Twin offline; the next
+  # reading = online again (which also resets detection, as after a Twin restart).
+  twin_silence_s: 10

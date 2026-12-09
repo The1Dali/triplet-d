@@ -41,6 +41,7 @@ class OllamaBackend:
         self.url = cfg["url"].rstrip("/")
         self.model = cfg["model"]
         self.digest = str(cfg.get("digest") or "")       # optional pin (prefix of the sha256 digest)
+        self.health_timeout_s = float(cfg.get("health_timeout_s", 2))   # GET /api/tags; raise it for a remote runtime
         self.name = f"ollama:{self.model}"
         self.options = {
             "temperature": cfg.get("temperature", 0),
@@ -86,7 +87,7 @@ class OllamaBackend:
 
     def health(self) -> tuple[bool, str | None]:
         try:
-            with urllib.request.urlopen(f"{self.url}/api/tags", timeout=2) as r:
+            with urllib.request.urlopen(f"{self.url}/api/tags", timeout=self.health_timeout_s) as r:
                 tags = json.loads(r.read().decode("utf-8"))
         except (urllib.error.URLError, OSError, ValueError) as e:
             return False, f"ollama unreachable ({_reason(e)})"

@@ -1,0 +1,8 @@
+# Remote-LLM overlay: merged on top of config/llm.yaml, for an Ollama that is not on this machine
+# (e.g. a Colab GPU reached over Tailscale). Use: BRAIN_CONFIG_OVERLAY=config/overlays/remote-llm
+# (with --real-twin the real-twin overlay is added after it).
+# Live run 2026-12-08 (Colab L4, ~0.5-1.5 s per check, 260 ms ping): with the local defaults (2 s, offline
+# at the first failed check) the LLM went offline 5 times in 6 minutes and every jam was decided by the rules.
+backend:
+  health_timeout_s: 5
+  offline_after_failed_checks: 2

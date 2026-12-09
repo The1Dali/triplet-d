@@ -89,7 +89,9 @@ incidents:
     max_without_call: 0.45   # a speed drop alone is ambiguous (jam or accident): needs a call to open
   traffic_jam:
     sensors:
-      traffic_speed: {weight: 0.7, role: primary, min_abnormal_s: 20, min_drop_frac: 0.3, citywide_check: true}
+      # min_drop_frac to open, keep_drop_frac to stay open (hysteresis, as require_rising for floods)
+      traffic_speed: {weight: 0.7, role: primary, min_abnormal_s: 20, min_drop_frac: 0.3, keep_drop_frac: 0.15,
+                      citywide_check: true}
       traffic_density: {weight: 0.4, role: support}
       traffic_flow: {weight: 0.3, role: support}
     calls: {}

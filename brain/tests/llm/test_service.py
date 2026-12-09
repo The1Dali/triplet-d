@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 
+from src.common import config
 from src.common.models import Proposal
 
 from .conftest import CASES, DATA, FakeBackend, answer
@@ -84,6 +85,45 @@ def test_newer_update_replaces_older_request(make_service, bus):
     assert len(backend.prompts) == 1 and "severity critical" in backend.prompts[0].user
 
 
+def _update(**changes):
+    return copy.deepcopy(CASES["B2"]["incident"]) | {"status": "updated"} | changes
+
+
+def test_update_that_cannot_change_the_decision_is_not_asked(make_service, bus):
+    """Live run 2026-12-08: a jam update 'severity high -> medium' timed out in the model, and scoring
+    never decides again on a lower severity anyway."""
+    backend = FakeBackend(answer(("valve-port-up", "open")))
+    service = make_service(backend)
+    feed(service, DATA["city"], CASES["B2"])
+    assert service.process(service.next_job(0)) == "proposal"
+    sev = CASES["B2"]["incident"]["severity"]
+    lower = {"critical": "high", "high": "medium", "medium": "low"}.get(sev, sev)
+    service.handle("brain/internal/incident", json.dumps(_update(severity=lower)))
+    service.handle("brain/internal/incident", json.dumps(_update()))          # same severity, same evidence
+    assert not service.has_jobs() and len(backend.prompts) == 1
+
+
+def test_update_with_new_evidence_is_asked(make_service, bus):
+    backend = FakeBackend(answer(("valve-port-up", "open")))
+    service = make_service(backend)
+    feed(service, DATA["city"], CASES["B2"])
+    service.process(service.next_job(0))
+    ev = copy.deepcopy(CASES["B2"]["incident"]["evidence"])
+    ev.append({**ev[0], "source_id": "new-sensor-99"})
+    service.handle("brain/internal/incident", json.dumps(_update(evidence=ev)))
+    assert service.has_jobs()
+
+
+def test_skip_unchanged_updates_can_be_turned_off(make_service, llm_cfg, bus):
+    cfg = copy.deepcopy(llm_cfg)
+    cfg["requests"]["skip_unchanged_updates"] = False
+    service = make_service(FakeBackend(answer(("valve-port-up", "open"))), cfg=cfg)
+    feed(service, DATA["city"], CASES["B2"])
+    service.process(service.next_job(0))
+    service.handle("brain/internal/incident", json.dumps(_update()))
+    assert service.has_jobs()
+
+
 def test_closed_incident_cancels_pending_request(make_service, bus):
     backend = FakeBackend(answer(("valve-port-up", "open")))
     service = make_service(backend)
@@ -134,6 +174,52 @@ def test_health_tick_publishes_status_only_on_change(make_service, bus, clock):
     clock.t += 10
     service.tick()                                              # still offline: nothing new
     assert [s["status"] for s in bus.on("brain/internal/llm-status")] == ["online", "offline"]
+
+
+def test_one_failed_check_tolerated_when_configured(make_service, llm_cfg, bus, clock):
+    """Remote runtime (live run 2026-12-08, Colab over Tailscale): one slow check must not drop the LLM."""
+    cfg = copy.deepcopy(llm_cfg)
+    cfg["backend"]["offline_after_failed_checks"] = 2
+    backend = FakeBackend("")
+    service = make_service(backend, cfg=cfg)
+    service.tick()                                              # online
+    backend.healthy = False
+    clock.t += 10
+    service.tick()                                              # 1st failure: still online
+    assert [s["status"] for s in bus.on("brain/internal/llm-status")] == ["online"]
+    backend.healthy = True
+    clock.t += 10
+    service.tick()                                              # back to normal: the count restarts
+    backend.healthy = False
+    clock.t += 10
+    service.tick()                                              # 1st failure again: still online
+    assert [s["status"] for s in bus.on("brain/internal/llm-status")] == ["online"]
+    clock.t += 10
+    service.tick()                                              # 2nd in a row: offline
+    assert [s["status"] for s in bus.on("brain/internal/llm-status")] == ["online", "offline"]
+
+
+def test_default_still_goes_offline_at_the_first_failed_check(make_service, llm_cfg, bus, clock):
+    assert int(llm_cfg["backend"].get("offline_after_failed_checks", 1)) == 1
+    backend = FakeBackend("")
+    service = make_service(backend)
+    service.tick()
+    backend.healthy = False
+    clock.t += 10
+    service.tick()
+    assert [s["status"] for s in bus.on("brain/internal/llm-status")] == ["online", "offline"]
+
+
+def test_remote_llm_overlay(monkeypatch):
+    monkeypatch.setenv("BRAIN_CONFIG_OVERLAY", "config/overlays/remote-llm")
+    config.load.cache_clear()
+    try:
+        b = config.load("llm")["backend"]
+        assert (b["health_timeout_s"], b["offline_after_failed_checks"]) == (5, 2)
+        assert b["model"] == "qwen2.5-coder:7b"                 # the rest of the base file stays
+    finally:
+        monkeypatch.delenv("BRAIN_CONFIG_OVERLAY")
+        config.load.cache_clear()
 
 
 def test_no_city_description_yet_is_skipped(make_service, bus):

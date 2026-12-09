@@ -77,12 +77,14 @@ class LlmService:
         self.budget_s = float(self.cfg["budget"]["answer_s"])
         self._jobs: queue.PriorityQueue[tuple[int, int, Job]] = queue.PriorityQueue()
         self._latest: dict[str, int] = {}        # incident_id -> latest version (0 = closed)
+        self._asked: dict[str, tuple[int, frozenset[str]]] = {}   # incident_id -> (highest severity, sources) asked
         self._versions = 0
         self._lock = threading.Lock()
         self.status: str | None = None
         self._slow_in_row = 0                     # consecutive answers over the budget
         self._too_slow = False                    # offline because too slow, not unreachable
         self._last_health = float("-inf")
+        self._failed_checks = 0                   # health checks failed in a row while online
 
     # --- inputs -------------------------------------------------------------------
 
@@ -128,7 +130,21 @@ class LlmService:
         with self._lock:
             if inc.status == "closed":
                 self._latest[inc.incident_id] = 0          # cancels a pending request
+                self._asked.pop(inc.incident_id, None)
                 return
+            # Scoring decides an incident again only on a higher severity or a new kind of evidence
+            # (config/scoring.yaml decide.redecide_on). An update with neither (e.g. severity high -> medium)
+            # cannot change the decision: asking the model would only spend GPU time and could end in a
+            # timeout (live run 2026-12-08). A new evidence source is enough to ask again.
+            sev = SEVERITY_RANK.get(inc.severity or "", -1)
+            sources = frozenset(e.source_id for e in inc.evidence)
+            prev = self._asked.get(inc.incident_id)
+            if (prev is not None and inc.status == "updated" and self.cfg.get("requests", {}).get("skip_unchanged_updates", True)
+                    and sev <= prev[0] and sources <= prev[1]):
+                self.log.info("llm_update_ignored", incident_id=inc.incident_id,
+                              reason="no higher severity and no new evidence: scoring keeps its decision")
+                return
+            self._asked[inc.incident_id] = (max(sev, prev[0]) if prev else sev, sources | (prev[1] if prev else frozenset()))
             self._versions += 1
             version = self._versions
             self._latest[inc.incident_id] = version
@@ -241,6 +257,16 @@ class LlmService:
         ok, reason = self.backend.health()
         if ok and self._too_slow:
             ok, reason = self._probe()               # reachable is not enough: it must answer in time
+        # A remote runtime (e.g. over a VPN) can miss one check on a network hiccup: while online, it goes
+        # offline only after offline_after_failed_checks failed checks in a row (1 = at once, the default).
+        if ok:
+            self._failed_checks = 0
+        elif self.status == "online":
+            self._failed_checks += 1
+            need = int(self.cfg["backend"].get("offline_after_failed_checks", 1) or 1)
+            if self._failed_checks < need:
+                self.log.warning("llm_health_check_failed", reason=reason, in_a_row=self._failed_checks, of=need)
+                return
         was = self.status
         self.set_status("online" if ok else "offline", reason)
         if ok and was == "offline":
