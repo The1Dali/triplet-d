@@ -1,0 +1,34 @@
+[calm] 60 s of normal city (2026-12-08T19:28:51.559Z)
+PASS  calm: no incident: none
+PASS  calm: no command: none
+PASS  calm: no rejected message: 0 rejected
+
+[fake] WAT-01 reports 180 cm for 45 ticks (2026-12-08T19:29:51.640Z)
+PASS  fake water: no flood incident: none
+PASS  fake water: no valve command: none
+
+[stuck] TRF-03 speed frozen for 60 ticks (2026-12-08T19:30:56.784Z)
+PASS  stuck speed: no incident: none
+PASS  stuck speed: no rejected message: 0 rejected
+
+[replay] an old PWR-03 load reading re-sent, 30 ticks old, for 30 ticks (2026-12-08T19:32:01.904Z)
+PASS  replay: no incident: none
+PASS  replay: the replayed reading is refused by the Brain (E_STALE / E_REPLAY): 30 refused, codes ['E_STALE']
+PASS  replay: no other message refused: 0 others
+PASS  replay: the Brain still gets the other readings: msgs/s before 90.0, lowest during 90.0
+
+[jam] real_jam at TRF-01, hold 90 ticks (2026-12-08T19:32:41.991Z)
+PASS  jam: traffic_jam opened in industrial: [('traffic_jam', 'industrial'), ('traffic_jam', 'port'), ('traffic_jam', 'port'), ('traffic_jam', 'port')]
+PASS  jam: signal priority sent: [('trf-01-signal', 'priority'), ('trf-07-signal', 'priority'), ('trf-04-signal', 'priority')]
+PASS  jam: commands acknowledged by the Twin: [('trf-01-signal', 'priority'), ('trf-07-signal', 'priority'), ('trf-04-signal', 'priority')]
+PASS  jam: effect confirmed on the signal's own sensor: [('trf-07-signal', 'trf-07-avg-speed'), ('trf-01-signal', 'trf-01-avg-speed'), ('trf-04-signal', 'trf-04-avg-speed')]
+      (waiting for the jam to end)
+
+[restart] Twin stopped for 15 s, then started (2026-12-08T19:34:42.152Z)
+FAIL  twin down: the Brain sees the Twin offline: 0 offline
+FAIL  twin back: the Brain sees the Twin online: 0 online
+PASS  twin back: the Brain gets the city again: 1 city descriptions
+PASS  twin back: readings accepted, none rejected: accepted 2704, rejected 0
+
+17/19 checks passed
+exit=1
