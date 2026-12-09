@@ -1,0 +1,6 @@
+{"ts": "2026-12-09T12:15:16.323Z", "level": "INFO", "module": "twin-bridge", "event": "mqtt_connected", "host": "127.0.0.1", "subscriptions": 1}
+{"ts": "2026-12-09T12:15:16.433Z", "level": "INFO", "module": "twin-bridge", "event": "city_loaded", "run_id": "run-42-001", "zones": 6, "sensors": 93, "actuators": 14, "units": 6}
+{"ts": "2026-12-09T12:17:05.810Z", "level": "INFO", "module": "twin-bridge", "event": "command_received", "correlation_id": "brain-tps21f-000001", "target_id": "trf-01-signal", "action": "priority", "twin_action": "set_signal_plan", "twin_targets": ["TRF-01"], "twin_params": {"plan": "favor_main_road"}}
+{"ts": "2026-12-09T12:17:05.812Z", "level": "INFO", "module": "twin-bridge", "event": "command_received", "correlation_id": "brain-tps21f-000002", "target_id": "trf-07-signal", "action": "priority", "twin_action": "set_signal_plan", "twin_targets": ["TRF-07"], "twin_params": {"plan": "favor_main_road"}}
+{"ts": "2026-12-09T12:17:05.829Z", "level": "INFO", "module": "twin-bridge", "event": "command_ack", "correlation_id": "brain-tps21f-000001", "target_id": "trf-01-signal", "result": "done", "reason": null}
+{"ts": "2026-12-09T12:17:05.839Z", "level": "INFO", "module": "twin-bridge", "event": "command_ack", "correlation_id": "brain-tps21f-000002", "target_id": "trf-07-signal", "result": "done", "reason": null}
