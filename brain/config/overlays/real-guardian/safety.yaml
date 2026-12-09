@@ -1,0 +1,7 @@
+# Real-Guardian overlay (python run.py --real-guardian): merged on top of config/safety.yaml.
+rules:
+  S8_fresh_verdict: true
+# The Brain types of the sensors the Guardian judges, as fed by the Twin team's relay (twin/config/relay.yaml):
+# the traffic camera (speed, vehicle count, congestion), water level and flow. Power, air quality, CO and
+# temperature are not sent to the Guardian, so S8 leaves that evidence to the other rules.
+s8_sensor_types: [traffic_speed, traffic_flow, traffic_density, water_level, water_flow]

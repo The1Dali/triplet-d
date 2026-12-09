@@ -4,3 +4,4 @@ pyyaml>=6
 cryptography>=43
 pytest>=8
 mcp==2.3.0          # twin bridge: MCP client to the real Twin (same version as twin/)
+websockets>=13,<16  # guardian bridge: the real Guardian's WS /v1/ws/verdicts

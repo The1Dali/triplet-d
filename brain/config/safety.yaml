@@ -10,6 +10,7 @@ rules:                      # turn a rule off only for a test; the jury expects 
   S5_allowed_action: true   # action not allowed for the device (city description); unknown target
   S6_guardian_offline: true # risky action while Guardian is offline needs 2 different sensor TYPES
   S7_twin_offline: true     # no command while the Twin is offline: nobody would execute it
+  S8_fresh_verdict: false   # real Guardian only (config/overlays/real-guardian): see s8_* below
 
 # Risky actions (S3, S6). kind: actuator | unit; type: actuator or unit type from the city
 # description (omit = any type); action: the action name.
@@ -39,3 +40,12 @@ guardian_offline_states: [offline]
 # Twin layer status values that mean "offline" for S7. When the Twin comes back online after being
 # offline (a restart, a scenario reset), its actuators are back to their defaults: cooldowns (S4) end.
 twin_offline_states: [offline]
+
+# S8 (with the real Guardian, --real-guardian): act only when at least one reading of the incident that the
+# Guardian judges has a `trusted` verdict that arrived within s8_max_age_s (its verdict TTL, contract 4.2).
+s8_max_age_s: 30
+# The verdict must also have arrived after the incident started: an older one may not cover the reading that opened
+# it (live run 2026-12-09: a fake flood opened 1 s before the Guardian's `untrusted`). An action without such a
+# verdict yet is held up to s8_wait_s (the relay sends every 5-10 s), then refused. 0 = refuse at once.
+s8_wait_s: 12
+s8_sensor_types: []          # the sensor types the Guardian judges; set by the real-guardian overlay

@@ -1,0 +1,61 @@
+# Guardian bridge (src/guardian_bridge): the REAL Guardian (guardian/, REST + WebSocket, contract 1.0) seen by the
+# Brain as the mock Guardian is: guardian/verdict/{sensor_id}, guardian/quarantine/{device_id}, guardian/status on the
+# Brain's broker, sealed with the guardian-brain key. Started by `python run.py --real-guardian` instead of the mock.
+#
+#   WS  /v1/ws/verdicts      {"type": "verdict"}  -> guardian/verdict/{brain sensor id}   (signature checked first)
+#                            {"type": "alert"}    -> logged (timeline: the Guardian's own screen, :8100/timeline)
+#   GET /v1/containment      every containment_every_s -> guardian/quarantine/{brain id} quarantined / released
+#   GET /health              every health_every_s      -> guardian/status online / degraded / offline
+#
+# The Guardian sees the city through the Twin team's relay (twin/config/relay.yaml): one camera per traffic node
+# (speed, vehicle count, congestion), water level and flow. Its sensor ids are the relay's, its zones the relay's
+# zone-NN names. `sensors` below turns a relay id back into the Brain's ids (twin bridge: brain_id(NODE.sensor)).
+
+guardian:
+  url: http://127.0.0.1:8100          # env GUARDIAN_URL wins
+  api_key_file: secrets/guardian-brain-api-key.txt   # the Guardian's BRAIN_API_KEY; env GUARDIAN_BRAIN_API_KEY wins
+  verdict_key_file: secrets/keys/guardian-verdict.key  # the Guardian's GUARDIAN_HMAC_KEY; env GUARDIAN_VERDICT_KEY wins
+  verify_signature: true               # drop a verdict whose signature does not match (never pass on a forged one)
+  timeout_s: 3
+  health_every_s: 5
+  containment_every_s: 2
+  reconnect_s: [1, 2, 5, 10]           # WebSocket reconnect waits
+
+mqtt:
+  client_id: guardian-bridge
+  auth:                                # broker account of the Guardian (the bridge speaks as the Guardian)
+    username: guardian
+    password_file: secrets/guardian-password.txt
+
+# relay sensor id prefix -> the Twin sensors behind it ({node} = the Twin node, lower case in the relay id)
+sensors:
+  cam: [avg_speed, vehicle_count, congestion_index]
+  wl: [water_level]
+  fm: [flow_rate]
+
+# Guardian zone (the relay's name) -> Brain zone (twin bridge ids). Copy of twin/config/relay.yaml `zones`.
+zones:
+  zone-07: port
+  zone-08: old-town
+  zone-03: centre
+  zone-dip-1-2: industrial
+  zone-dip-1-4: north-hills
+  zone-dip-2-3: university
+
+# Guardian status -> Brain verdict. `unknown` (stale, never seen, not evaluated) is not trusted (Guardian contract
+# section 4.2): suspicious, so it counts for nothing on its own and never as a rejection.
+verdicts:
+  trusted: trusted
+  suspect: suspicious
+  untrusted: rejected
+  unknown: suspicious
+
+# The Brain refuses an id it does not know (E_UNKNOWN_ID). Verdicts are sent only for sensors in twin/meta;
+# before the city description arrives they are held back.
+only_known_sensors: true
+
+# Verdicts are never re-sent by the bridge: each reaches the Brain when the Guardian makes it, so its arrival time is
+# its age (safety rule S8). The relay sends every 5-10 s, within the Brain's guardian_silence_s (30 s).
+
+logging:
+  file: logs/guardian-bridge.jsonl
