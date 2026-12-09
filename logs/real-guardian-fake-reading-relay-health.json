@@ -1,0 +1,1 @@
+{"status":"ok","service":"twin-relay","version":"0.1.0","guardian_url":"http://127.0.0.1:8100","sender":{"twin":"ok","guardian":"ok","city_fingerprint":"a4e54d8a96b3","last_push_utc":"2026-12-09T10:36:52Z","skipped":{"no_value":0,"unmapped_zone":0,"already_sent":387},"polls":235,"envelopes_sent":669,"batches":28,"dropped":0,"verdicts":{"trusted":647,"untrusted":22},"errors":{}}}
