@@ -76,7 +76,7 @@ A fake reading, caught by the Guardian, so that the Brain does nothing:
 1. The Twin shows a congestion index of 95.0 on `SH-05`, a value no sensor really produced. The Twin's index runs from 0 to 100.
 2. The relay forwards it to the Guardian as a congestion score of 0.95 (the Guardian's contract allows 0 to 1). The Guardian returns a verdict with one of its four statuses (trusted, suspect, untrusted, unknown) and a trust score from 0 to 1. Which status it gives depends on which checks fire. This congestion value has not been run against the real Guardian; a fake water level has (`logs/real-guardian-fake-reading-guardian-audit.jsonl`: untrusted, score 0.0).
 3. The Brain sees that the Guardian does not trust the reading, chooses no action, says why and raises an escalation.
-The logged run (`logs/mock-fake-reading-refused-run-42-003.jsonl`) uses the Twin team's stand-in Guardian, which answers with the word "refuse" and a score of 0.15. Nothing here has run against the real Guardian.
+The logged run (`logs/mock-fake-reading-refused-run-42-003.jsonl`) uses the Twin team's stand-in Guardian, which answers with the word "refuse" and a score of 0.15. The three layers have not run together against the real Guardian.
 4. The Twin receives no actuator command, and its state does not change.
 
 On 8 December 2026 a first pass with stand-ins produced the reading, a verdict with a canned score of 0.15, a Brain decision with no chosen action and an escalation, joined by `caused_by` links, every Guardian and Brain event marked `stand_in: true`. The files were not kept, so this is not evidence. This section gets its log name once the run is repeated and saved in `logs/`.
