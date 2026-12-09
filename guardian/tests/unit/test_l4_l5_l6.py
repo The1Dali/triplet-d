@@ -105,9 +105,21 @@ def test_l5_corroboration(harness: Harness) -> None:
     res, agree = l5.check(reading(dt=30), claim_event=False)
     assert res[0].reason_code == "insufficient_corroboration" and agree == 1
     # tie: one for, one against
-    _seed(harness, "rg-sea-01", "rain_gauge", "zone-12", {"rainfall_mm_h": 20.0}, n=3)
+    _seed(harness, "rg-ind-01", "rain_gauge", "zone-dip-1-2", {"rainfall_mm_h": 20.0}, n=3)
     res, _ = l5.check(reading(dt=30), claim_event=False)
     assert res[0].reason_code == "corroboration_inconclusive"
+
+
+def test_l5_real_jam_uses_adjacent_port_camera(harness: Harness) -> None:
+    jam = {"vehicle_count": 120, "avg_speed_kmh": 8.0, "congestion_score": 0.9}
+    _seed(harness, "cam-trf-07", "traffic_camera", "zone-dip-1-2", jam, n=3)
+    _seed(harness, "cam-trf-04", "traffic_camera", "zone-07", jam, n=3)
+
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, dt=30)
+    results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
+
+    assert results[0].reason_code == "corroborated"
+    assert agreeing_sources == 2
 
 
 def test_l5_second_caller(harness: Harness) -> None:

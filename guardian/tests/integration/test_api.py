@@ -41,6 +41,24 @@ async def test_readings_endpoint_shapes(harness: Harness, envelope: Callable[...
     assert big.status_code == 413
 
 
+async def test_twin_metadata_ids_are_mapped_after_signature_verification(
+    harness: Harness, envelope: Callable[..., dict[str, Any]]
+) -> None:
+    readings = [
+        envelope("WAT-01.water_level", "water_level", value={"level_m": 0.4}),
+        envelope("WAT-01.flow_rate", "flow_meter", value={"flow_rate_m3s": 0.1}),
+        envelope("cam-trf-01", "traffic_camera",
+                 value={"vehicle_count": 40, "avg_speed_kmh": 35.0, "congestion_score": 0.3}),
+    ]
+
+    verdicts = await harness.push(readings)
+
+    assert [v["reading_ref"]["sensor_id"] for v in verdicts] == [
+        "wl-wat-01", "fm-wat-01", "cam-trf-01",
+    ]
+    assert all("hmac_invalid" not in v["reasons"] for v in verdicts)
+
+
 async def test_verdict_endpoints(harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
     v = (await harness.push(envelope()))[0]
     got = (await harness.api("GET", f"/v1/verdicts/{v['verdict_id']}")).json()

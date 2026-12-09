@@ -3,23 +3,25 @@
 timezone_offset_h: 1      # local time = UTC + offset (Tunisia)
 quiet_hours: [1, 2, 3, 4] # local hours where rush-hour congestion is implausible
 zones:
-  # Zones of the real Twin (twin/): two city blocks, the streets around them and one zone per street drain.
-  # zone-03 replaces the Guardian mock's old hospital district (it keeps hospital: true).
+  # Legacy Guardian fixture zones, not emitted by the real Twin relay.
   zone-01: {type: city_block, has_water_body: false, max_water_level_m: 0.0, has_buildings: true, road_access: true, fire_possible: true, hospital: false, switchable_grid: true, max_vehicles: 60}
   zone-02: {type: city_block, has_water_body: false, max_water_level_m: 0.0, has_buildings: true, road_access: true, fire_possible: true, hospital: false, switchable_grid: true, max_vehicles: 60}
-  zone-03: {type: streets, has_water_body: true, max_water_level_m: 1.5, has_buildings: true, road_access: true, fire_possible: true, hospital: true, switchable_grid: false, max_vehicles: 100}
-  zone-dip-1-2: {type: street_drain, has_water_body: true, max_water_level_m: 1.5, has_buildings: false, road_access: true, fire_possible: false, hospital: false, switchable_grid: false, max_vehicles: 100}
-  zone-dip-1-4: {type: street_drain, has_water_body: true, max_water_level_m: 1.5, has_buildings: false, road_access: true, fire_possible: false, hospital: false, switchable_grid: false, max_vehicles: 100}
-  zone-dip-2-3: {type: street_drain, has_water_body: true, max_water_level_m: 1.5, has_buildings: false, road_access: true, fire_possible: false, hospital: false, switchable_grid: false, max_vehicles: 100}
+  # Real Twin relay zones; types follow twin/config/brainlink.yaml. Vehicle and water limits use the Twin's
+  # published sensor bounds (300 vehicles/min and 400 cm) to avoid rejecting in-range readings as impossible.
+  zone-03: {type: commercial, has_water_body: true, max_water_level_m: 4.0, has_buildings: true, road_access: true, fire_possible: true, hospital: true, switchable_grid: false, max_vehicles: 300}
+  zone-dip-1-2: {type: industrial, has_water_body: true, max_water_level_m: 4.0, has_buildings: true, road_access: true, fire_possible: true, hospital: false, switchable_grid: false, max_vehicles: 300}
+  zone-dip-1-4: {type: residential, has_water_body: true, max_water_level_m: 4.0, has_buildings: true, road_access: true, fire_possible: true, hospital: false, switchable_grid: false, max_vehicles: 300}
+  zone-dip-2-3: {type: education, has_water_body: true, max_water_level_m: 4.0, has_buildings: true, road_access: true, fire_possible: true, hospital: false, switchable_grid: false, max_vehicles: 300}
+  # Legacy zones retained for Guardian-only fixtures; they are not used by the real Twin relay.
   zone-dip-2-5: {type: street_drain, has_water_body: true, max_water_level_m: 1.5, has_buildings: false, road_access: true, fire_possible: false, hospital: false, switchable_grid: false, max_vehicles: 100}
   zone-dip-3-6: {type: street_drain, has_water_body: true, max_water_level_m: 1.5, has_buildings: false, road_access: true, fire_possible: false, hospital: false, switchable_grid: false, max_vehicles: 100}
   zone-dip-4-5: {type: street_drain, has_water_body: true, max_water_level_m: 1.5, has_buildings: false, road_access: true, fire_possible: false, hospital: false, switchable_grid: false, max_vehicles: 100}
   zone-dip-5-6: {type: street_drain, has_water_body: true, max_water_level_m: 1.5, has_buildings: false, road_access: true, fire_possible: false, hospital: false, switchable_grid: false, max_vehicles: 100}
-  # Zones of the Guardian's own Twin mock (mocks/twin_mock), used when the Guardian runs alone.
+  # zone-07 and zone-08 are also used by the Guardian mock; zone-12 is mock-only.
   zone-07:
     type: port
     has_water_body: true
-    max_water_level_m: 3.0
+    max_water_level_m: 4.0
     has_buildings: true
     road_access: true
     fire_possible: true
@@ -27,15 +29,15 @@ zones:
     switchable_grid: true
     max_vehicles: 300
   zone-08:
-    type: residential
+    type: commercial
     has_water_body: true      # canal
-    max_water_level_m: 2.5
+    max_water_level_m: 4.0
     has_buildings: true
     road_access: true
     fire_possible: true
     hospital: false
     switchable_grid: true
-    max_vehicles: 200
+    max_vehicles: 300
   zone-12:
     type: open_sea
     has_water_body: true

@@ -84,6 +84,7 @@ the Brain team can test its verifier.
 Rules:
 
 - `contract_version` must equal `"1.0"`; anything else is rejected with `contract_version_mismatch` (never silently read).
+- The Guardian verifies the HMAC over the exact incoming envelope first. It maps Twin water/flow metadata IDs to the relay-style Guardian IDs expected by the Brain bridge (`WAT-01.water_level` → `wl-wat-01`; `WAT-01.flow_rate` → `fm-wat-01`) before storing readings or publishing verdicts. Declared virtual IDs such as `cam-trf-01` are preserved.
 - `sequence_no` must strictly increase per sensor. A repeated or lower number is a **replay** → `untrusted`.
 - **Sequence-reset rule (Twin restart):** send `"sequence_reset": true` (inside the signed body) on the first reading
   after a restart. It is accepted only if its `timestamp` is newer than the last reading seen, so an old reset cannot be
