@@ -45,7 +45,7 @@ Guardian). The three dashed lines have never run against another team's real cod
 
 Who sends what to the Brain's message bus when both the Brain's bridge and the Twin's link run: agreed on 8 December,
 the Twin's link sends readings and `twin/status`, the Brain's bridge sends the city description (`twin/meta`), commands
-and their acknowledgements. Who sends emergency calls is still being settled between the two teams. The setting names
+and their acknowledgements. The Brain's bridge also sends the emergency calls (its `publish_calls` setting, pull request 18); the Twin's link sends none. The setting names
 are in `brain/README.md`, section "Who publishes what".
 
 **Permission tokens.** Every actuator command to the Twin carries a permission token. The Twin accepts two modes
