@@ -142,3 +142,9 @@ severity:
 logging:
   file: logs/detection.jsonl
   level: INFO
+
+# Wait for the real Guardian before opening (src/detection/service.py _held_for_guardian). Off here; on with
+# --real-guardian (config/overlays/real-guardian/detection.yaml).
+guardian_wait:
+  wait_s: 0
+  types: []
