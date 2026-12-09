@@ -1,5 +1,7 @@
 # Test Book
 
+> Each script writes `logs/<run id>.jsonl`, which is rebuilt when the Twin stops. The files named in the rows are copies taken right after the run, renamed with the scenario name; the run id stays at the end of the name.
+
 > Rows so far come from runs of 8 Dec 2026. The first four are Twin only: no Guardian and no Brain layer took part. The two token rows use the Twin team's mock Guardian to mint the token (it wrote no log) and no Brain took part. Each row names its evidence file in `logs/` and the file's sha256.
 
 | ID | Name | Layers involved | Description | Trigger | Expected: Twin | Expected: Guardian | Expected: Brain | How to verify |
