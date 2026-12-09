@@ -28,6 +28,7 @@ Common body fields: `id`, `timestamp` (ISO 8601 UTC, ms), `source` (`twin` / `gu
 | `guardian/verdict/{sensor_id}` | 1 | yes | `{"sensor_id":"water-01","correlation_id":"tw17-000182","verdict":"rejected","reason":"implausible_jump","trust_score":0.02}` (`trusted` / `suspicious` (or `suspect`) / `rejected`) |
 | `guardian/quarantine/{device_id}` | 1 | yes | `{"device_id":"valve-01","state":"quarantined","reason":"inconsistent_ack"}` (`released` to lift it) |
 | `twin/status`, `guardian/status` | 1 | yes | `{"status":"online"}` (`offline` / `degraded`; Last Will `offline`) |
+| `guardian/alert/{zone_id}` | 1 | no | `{"alert_id":"alert-3f9a1c","type":"coordinated_spoofing","zone_id":"industrial","threat_level":"under_attack","summary":"zone under attack: act only on readings corroborated by 2+ sources","devices":["trf-01-avg-speed"]}` (`zone_id` `city` when the alert has no zone). Sent by the guardian bridge from the real Guardian's alerts; shown on the timeline (`guardian_alert`). |
 
 **Refused messages** are reported on `brain/error` (never silently dropped):
 

@@ -162,11 +162,40 @@ def test_sensor_the_brain_does_not_have_is_not_sent(wire):
     assert bus.sent == []
 
 
-def test_alert_is_logged_not_sent(wire):
+def alert(zone="zone-dip-1-2", kind="coordinated_spoofing", device="cam-trf-01"):
+    return {"alert_id": "alert-3f9a1c", "type": kind, "zone_id": zone, "threat_level": "under_attack",
+            "suggested_response": "zone under attack: act only on readings corroborated by 2+ sources",
+            "evidence": [{"signal": "reading_failed", "device_id": device, "source": device}],
+            "ts": "2026-12-09T12:28:32Z"}
+
+
+def test_alert_becomes_a_red_timeline_event(wire):
     gb, bus, brain_bus, flush, meta = wire
-    gb.on_ws({"type": "alert", "alert": {"alert_id": "alert-1", "type": "spoofing", "zone_id": "zone-07",
-                                         "threat_level": "elevated", "suggested_response": "corroborate"}})
-    assert bus.sent == [] and gb.stats["alerts"] == 1
+    gb.on_meta(meta)
+    assert gb.on_ws({"type": "alert", "alert": alert()}) == 1
+    topic = bus.sent[0][0]
+    assert topic == "guardian/alert/industrial"                  # the Brain's zone, not the relay's
+    flush()
+    [ev] = [e for e in brain_bus.on("brain/event") if e["event"] == "guardian_alert"]
+    assert "coordinated spoofing in industrial" in ev["summary"] and "trf-01-avg-speed" in ev["summary"]
+    assert errors(brain_bus) == []
+    assert "guardian_alert" in config.load("timeline")["display"]["error_events"]
+
+
+def test_alert_without_zone_is_for_the_city(wire):
+    gb, bus, brain_bus, flush, meta = wire
+    gb.on_meta(meta)
+    gb.on_alert({**alert(), "zone_id": None, "type": "compromised_twin", "evidence": []})
+    assert bus.sent[0][0] == "guardian/alert/city"
+    flush()
+    [ev] = [e for e in brain_bus.on("brain/event") if e["event"] == "guardian_alert"]
+    assert "compromised twin in the city" in ev["summary"]
+    assert errors(brain_bus) == []
+
+
+def test_alert_waits_for_the_city_description(wire):
+    gb, bus, brain_bus, flush, meta = wire
+    assert gb.on_alert(alert()) == 0 and bus.sent == []
 
 
 # --- containment and health ------------------------------------------------------------------

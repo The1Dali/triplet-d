@@ -1,0 +1,6 @@
+# Real-Guardian overlay (python run.py --real-guardian): merged on top of config/detection.yaml.
+# Before opening an incident on readings the Guardian judges (the relay sends cameras, water level and flow), wait
+# up to wait_s for a Guardian verdict that arrived after the signal started. The relay sends every 5-10 s.
+guardian_wait:
+  wait_s: 8
+  types: [traffic_speed, traffic_flow, traffic_density, water_level, water_flow]

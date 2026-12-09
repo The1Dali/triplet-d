@@ -114,6 +114,7 @@ class Track:
     incident: OpenIncident | None = None
     announced: set[str] = field(default_factory=set)   # rejected sensors already on the timeline
     hold_since: float | None = None                     # opening held for the case memory since
+    guardian_hold_since: float | None = None            # opening held for a Guardian verdict since
 
 
 class DetectionService:
@@ -143,6 +144,7 @@ class DetectionService:
         # live state
         self.sensors: dict[str, SensorState] = {}
         self.trust: dict[str, tuple[str, float | None]] = {}   # sensor_id -> (verdict, score)
+        self.trust_at: dict[str, float] = {}                     # sensor_id -> when that verdict arrived
         self.guardian_online = True
         self.twin_status: str | None = None
         self.calls: deque[Call] = deque(maxlen=2000)        # a flood call counts for an hour (calls.by_category)
@@ -179,6 +181,7 @@ class DetectionService:
                 self.on_call(msg)
             elif topic.startswith(_prefix(t["trust"]["topic"])):
                 self.trust[msg["sensor_id"]] = (msg["verdict"], msg.get("trust_score"))
+                self.trust_at[msg["sensor_id"]] = self.clock()
             elif topic.startswith(_prefix(t["layer_status"]["topic"])):
                 if msg.get("layer") == "guardian":
                     self.guardian_online = msg.get("status") != "offline"
@@ -408,6 +411,27 @@ class DetectionService:
                           confidence=round(a.confidence, 2), wait_s=wait)
         return now - tr.hold_since < wait
 
+    def _held_for_guardian(self, tr: Track, a: Assessment, now: float) -> bool:
+        """The real Guardian judges some sensor types a few seconds after the Brain sees their readings (the relay
+        sends every 5-10 s). Wait up to guardian_wait.wait_s for a verdict that arrived after the signal started,
+        so a fake reading is rejected before an incident opens (live run 2026-12-09: a fake flood opened 1 s
+        before the Guardian's `untrusted`). A rejected sensor already counts for nothing (weight 0); a source the
+        Guardian does not judge, a call, or the Guardian offline end the wait. After wait_s the incident opens."""
+        gw = self.cfg.get("guardian_wait") or {}
+        wait, types = float(gw.get("wait_s", 0) or 0), set(gw.get("types") or [])
+        if not wait or not types or not self.guardian_online or any(s.kind == "call" for s in a.sources):
+            return False
+        judged = [s for s in a.sources if s.kind == "reading" and (self.decls.get(s.key) or {}).get("type") in types]
+        if not judged:
+            return False
+        if any(self.trust_at.get(s.key, float("-inf")) >= s.since for s in judged):
+            return False                                   # the Guardian has seen the signal and did not reject it
+        if tr.guardian_hold_since is None:
+            tr.guardian_hold_since = now
+            self.log.info("incident_held_for_guardian", zone_id=a.zone_id, type=a.type,
+                          sensors=[s.key for s in judged], confidence=round(a.confidence, 2), wait_s=wait)
+        return now - tr.guardian_hold_since < wait
+
     def _cleared_at(self, zone: str, spec: dict[str, Any], now: float) -> float | None:
         """When live, trusted primary sensors of the zone reported it back to normal.
 
@@ -489,8 +513,10 @@ class DetectionService:
                 self._announce_rejected(tr, a)
                 tr.open_streak = tr.open_streak + 1 if a.confidence >= float(lc["open_threshold"]) else 0
                 if tr.open_streak == 0:
-                    tr.hold_since = None
-                if tr.open_streak >= int(lc["open_checks"]) and not self._held_for_case(tr, a, now):
+                    tr.hold_since = tr.guardian_hold_since = None
+                if (tr.open_streak >= int(lc["open_checks"]) and not self._held_for_case(tr, a, now)
+                        and not self._held_for_guardian(tr, a, now)):
+                    tr.guardian_hold_since = None
                     self._open(tr, a, now)
                 continue
             if a.confidence < float(lc["close_threshold"]) or not a.sources:

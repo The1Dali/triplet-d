@@ -233,6 +233,15 @@ class InputService:
                 verb = "quarantined" if b.state == "quarantined" else "released"
                 self._event(f"device_{verb}", f"{b.device_id} {verb} by Guardian ({b.reason})", b.id)
 
+        elif a.kind == "guardian_alert":
+            self._guardian_heard(a)
+            where = "the city" if b.zone_id == "city" else b.zone_id
+            devices = f" ({', '.join(b.devices[:4])})" if b.devices else ""
+            self.log.warning("guardian_alert", alert_id=b.alert_id, type=b.type, zone_id=b.zone_id,
+                             threat_level=b.threat_level, devices=b.devices, correlation_id=b.id)
+            self._event("guardian_alert", f"Guardian: {b.type.replace('_', ' ')} in {where}{devices}: {b.summary}"[:300],
+                        b.id)
+
         elif a.kind in ("twin_status", "guardian_status"):
             layer = a.source
             if b.status == "online" and self.layers.reported[layer] != "online":

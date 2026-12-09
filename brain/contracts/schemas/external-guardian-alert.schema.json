@@ -1,0 +1,100 @@
+{
+  "description": "guardian/alert/{zone_id}: a security alert of the real Guardian (guardian bridge), shown on the timeline.\nzone_id is the Brain zone, or `city` for an alert without a zone.",
+  "properties": {
+    "id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "twin",
+        "guardian",
+        "brain"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "correlation_id": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Correlation Id"
+    },
+    "seq": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Seq"
+    },
+    "alert_id": {
+      "title": "Alert Id",
+      "type": "string"
+    },
+    "type": {
+      "title": "Type",
+      "type": "string"
+    },
+    "zone_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Zone Id",
+      "type": "string"
+    },
+    "threat_level": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Threat Level"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "devices": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Devices",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "timestamp",
+    "source",
+    "alert_id",
+    "type",
+    "zone_id",
+    "summary"
+  ],
+  "title": "GuardianAlertBody",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
