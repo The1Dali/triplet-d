@@ -68,9 +68,9 @@ def clean_skip_counts():
     translate.reset_skipped()
 
 
-def make_runner(reader, publisher, zones=None, now=lambda: NOW):
+def make_runner(reader, publisher, zones=None, now=lambda: NOW, cfg=CFG):
     zones = {"WAT-02": "port", "WAT-03": "port"} if zones is None else zones
-    return LinkRunner(reader, publisher, CFG, KEYS, zones, now=now)
+    return LinkRunner(reader, publisher, cfg, KEYS, zones, now=now)
 
 
 def body_of(message, layer="brain"):
@@ -102,6 +102,22 @@ async def test_the_city_message_comes_first_retained_at_qos_1_then_the_sealed_re
         opened = body_of(water, layer)
         assert opened["sensor_id"] == "wat-02-water-level" and opened["value"] == 1.8 and opened["unit"] == "m"
     assert runner.stats()["city_published"] is True
+
+
+async def test_with_publish_city_off_no_city_message_is_sent_and_readings_are_not_held_back():
+    publisher = RecordingPublisher()
+    cfg = CFG.model_copy(update={"publish_city": False})
+    runner = make_runner(FakeReader([batch([reading()])]), publisher, cfg=cfg)
+
+    assert await runner.run_once() == 1
+
+    assert [message.topic for message in publisher.messages] == ["city/port/sensor/water_level/wat-02-water-level"]
+    assert runner.stats()["city_published"] is False
+
+
+def test_publish_city_is_on_in_the_shipped_config_file(monkeypatch):
+    monkeypatch.delenv("TWIN_BRAINLINK_CONFIG", raising=False)
+    assert load_brainlink_config().publish_city is True
 
 
 # ------------------------------------------------------------------ sequence numbers and ids
