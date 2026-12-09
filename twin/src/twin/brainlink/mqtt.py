@@ -100,6 +100,7 @@ class PahoPublisher:
         self._broker, self._keys, self._clock = broker, dict(keys), clock
         self._start_ms = int(clock() * 1000)
         self._status_count = 0
+        self._twin_status = "online"                         # what twin/status says while we are connected
         self.connected = threading.Event()
         self.on_connected: list[Callable[[], None]] = []     # called after every (re)connect
 
@@ -125,6 +126,19 @@ class PahoPublisher:
                 "source": "twin", "status": status}
         self._status_count += 1
         return seal_multi(body, self._keys)
+
+    def set_twin_status(self, status: str) -> None:
+        """Say whether the Twin itself is reachable. The link stays connected to the broker while the Twin
+        is down, so the Last Will never fires: without this the Brain sees the Twin online during a restart."""
+        if status == self._twin_status:
+            return
+        self._twin_status = status
+        if self.connected.is_set():
+            try:
+                self._client.publish(STATUS_TOPIC, self.status_payload(status), qos=1, retain=True)
+            except Exception as exc:
+                log.warning("could not publish %s (%s)", status, type(exc).__name__)
+        log.warning("Twin %s: told the Brain on %s", status, STATUS_TOPIC)
 
     # ------------------------------------------------------------------ life cycle
     def start(self) -> None:
@@ -170,9 +184,9 @@ class PahoPublisher:
             return
         self.connected.set()
         try:
-            client.publish(STATUS_TOPIC, self.status_payload("online"), qos=1, retain=True)
+            client.publish(STATUS_TOPIC, self.status_payload(self._twin_status), qos=1, retain=True)
         except Exception as exc:
-            log.warning("could not publish online (%s)", type(exc).__name__)
+            log.warning("could not publish %s (%s)", self._twin_status, type(exc).__name__)
         log.info("connected to the Brain broker at %s:%s", self._broker.host, self._broker.port)
         for hook in self.on_connected:
             try:
