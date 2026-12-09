@@ -181,6 +181,29 @@ def test_reconnect_waits_come_from_the_config_and_every_connect_says_online_agai
     assert hooks == ["connected", "connected"]
 
 
+def test_the_twin_going_away_and_coming_back_is_said_on_twin_status(cfg):
+    """The link stays connected to the broker while the Twin restarts, so the Last Will never fires:
+    the Brain must hear "offline" from the link itself, then "online" again (Brain team live run, 8 Dec)."""
+    publisher, client = make(cfg)
+    connect(publisher, client)
+    publisher.set_twin_status("offline")
+    publisher.set_twin_status("offline")                  # said once only
+    publisher.set_twin_status("online")
+    statuses = [opened(p)["status"] for t, p, q, r in client.published if t == STATUS_TOPIC]
+    assert statuses == ["online", "offline", "online"]
+    assert all(q == 1 and r for t, p, q, r in client.published if t == STATUS_TOPIC)
+
+
+def test_a_reconnect_while_the_twin_is_down_says_offline(cfg):
+    publisher, client = make(cfg)
+    connect(publisher, client)
+    publisher.set_twin_status("offline")
+    client.on_disconnect(client, None, {}, Refused(), None)
+    connect(publisher, client)                            # broker back, Twin still down
+    statuses = [opened(p)["status"] for t, p, q, r in client.published if t == STATUS_TOPIC]
+    assert statuses == ["online", "offline", "offline"]
+
+
 def test_a_refused_connection_is_logged_without_the_password_and_does_not_count_as_connected(cfg, caplog):
     publisher, client = make(cfg)
     with caplog.at_level(logging.DEBUG):

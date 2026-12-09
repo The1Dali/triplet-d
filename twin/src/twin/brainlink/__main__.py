@@ -152,6 +152,8 @@ async def run(
                 while True:
                     await runner.run_once()
                     ran += 1
+                    if ran == 1 and hasattr(publisher, "set_twin_status"):
+                        publisher.set_twin_status("online")      # the Twin answers again
                     await asyncio.sleep(poll_seconds)
         except Exception as exc:
             if first and not entered:                        # opening the very first session failed
@@ -182,6 +184,8 @@ async def run(
                     leaf = _leaf_exception(exc)
                     log.warning("Brain link Twin session failed (%s: %s)", type(leaf).__name__, str(leaf)[:120])
                 runs = ran
+            if publisher is not None and hasattr(publisher, "set_twin_status"):
+                publisher.set_twin_status("offline")         # the Twin is not answering: say so
             if runs:
                 wait = retry_wait_min
             await asyncio.sleep(wait)
