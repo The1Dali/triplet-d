@@ -113,8 +113,8 @@ The chain the three layers are meant to hold together, and how much of it has ru
 | Step | What should happen | Where it stands |
 |---|---|---|
 | 1 | The Twin shows water sensor `WAT-01` at 180.0, a value no real sensor produced. | **Logged here**, Twin alone (fake reading above). |
-| 2 | The reading reaches the Guardian, which returns "refuse" with a low trust score. | **On paper** with the real Guardian. |
-| 3 | The Brain sees the refusal, chooses no action, writes down why ("Guardian refused") and raises an escalation. | **Not run** with a real Guardian. |
+| 2 | The reading reaches the Guardian, which returns a verdict of `suspect` or `untrusted` with a low score. | **On paper** with the real Guardian. |
+| 3 | The Brain sees that the Guardian does not trust the reading, chooses no action, writes down why and raises an escalation. | **Not run** with a real Guardian. |
 | 4 | The Twin receives no actuator command and its state does not change. | **Not run** as a whole chain. The Twin's gate on its own is shown by the two token logs. |
 
 The Test Book adds rows for this chain as soon as a log exists for it, and never before.

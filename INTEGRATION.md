@@ -71,11 +71,12 @@ integration report of 8 December, the rest from reading the three layers' files.
 
 **Status: the chain below is the design. No run with a saved log exists yet.**
 
-A fake reading, refused by the Guardian, so that the Brain does nothing:
+A fake reading, caught by the Guardian, so that the Brain does nothing:
 
-1. The Twin shows a congestion index of 95.0 on `SH-05`, a value no sensor really produced.
-2. The Guardian checks the reading and returns a verdict of "refuse" with a low score.
-3. The Brain sees the refusal and chooses no action, and says why: "Guardian refused". It raises an escalation.
+1. The Twin shows a congestion index of 95.0 on `SH-05`, a value no sensor really produced. The Twin's index runs from 0 to 100.
+2. The relay forwards it to the Guardian as a congestion score of 0.95 (the Guardian's contract allows 0 to 1). The Guardian returns a verdict with status `suspect` or `untrusted` (its statuses are trusted, suspect, untrusted, unknown) and a low score. Which of the two depends on which checks fire.
+3. The Brain sees that the Guardian does not trust the reading, chooses no action, says why and raises an escalation.
+The logged run (`logs/mock-fake-reading-refused-run-42-003.jsonl`) uses the Twin team's stand-in Guardian, which answers with the word "refuse" and a score of 0.15. Nothing here has run against the real Guardian.
 4. The Twin receives no actuator command, and its state does not change.
 
 On 8 December 2026 a first pass with stand-ins produced the reading, a verdict with a canned score of 0.15, a Brain decision with no chosen action and an escalation, joined by `caused_by` links, every Guardian and Brain event marked `stand_in: true`. The files were not kept, so this is not evidence. This section gets its log name once the run is repeated and saved in `logs/`.
