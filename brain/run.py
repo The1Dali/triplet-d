@@ -128,6 +128,8 @@ def select(args, cfg: dict) -> dict[str, str]:
     if getattr(args, "real_twin", False):
         mods.pop("twin", None)                         # the bridge stands where the mock Twin would
         mods["twin-bridge"] = cfg["twin_bridge"]
+        if cfg.get("runlog"):
+            mods["runlog"] = cfg["runlog"]             # the Brain's events in the Twin's run log (its dashboard)
     if getattr(args, "real_guardian", False):
         mods.pop("guardian", None)                     # the bridge stands where the mock Guardian would
         mods["guardian-bridge"] = cfg["guardian_bridge"]
