@@ -67,6 +67,12 @@ class ContainmentManager:
                             trust_ref=None, justification=justification)
         try:
             reply = await self.twin.call_tool(action, ActuatorCallIn.from_call(call).model_dump())
+            if reply.get("status") == "rejected":
+                reason = reply.get("code") or reply.get("twin_status") or "unknown"
+                self.audit.emit("error", f"twin {action} {device_id} rejected ({reason}); enforced locally only",
+                                actuator_id=device_id, zone_id=zone_id,
+                                data={"kind": "twin_rejected", "call": call.model_dump(), "twin_reply": reply})
+                return
             self.audit.emit("action", f"twin {action} {device_id}: {reply.get('status')}", actuator_id=device_id,
                             zone_id=zone_id, data={"kind": action, "call": call.model_dump(), "twin_reply": reply})
         except TwinUnavailable as e:

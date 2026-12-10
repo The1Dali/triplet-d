@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any, Callable
+
 from tests.conftest import Harness, assert_in_order, ev
 
 
@@ -23,3 +25,24 @@ async def test_t03_replay_and_sequence_reset(city: Harness) -> None:
         ev("system", "sequence_reset", sensor_id="wl-port-03"),
         ev("verdict", "verdict", sensor_id="wl-port-03"),
     ])
+
+
+async def test_t03_sequence_reset_starts_fresh_sensor_history(
+    harness: Harness, envelope: Callable[..., dict[str, Any]]
+) -> None:
+    first = await harness.push(envelope(sensor_id="wl-port-03", seq=28, value={"level_m": 0.351},
+                                        ts=harness.clock.now()))
+    assert first[0]["status"] == "trusted"
+
+    harness.clock.advance(5)
+    reset = await harness.push(envelope(sensor_id="wl-port-03", seq=1, value={"level_m": 0.438},
+                                        ts=harness.clock.now(), sequence_reset=True))
+
+    assert reset[0]["status"] == "trusted"
+    assert "rate_of_change" not in reset[0]["reasons"]
+    state = harness.g.state.get("wl-port-03")
+    assert state is not None
+    assert state.last_seq == 1 and state.last_ts == harness.clock.now()
+    assert state.lkg is not None and state.lkg.value["level_m"] == 0.438
+    assert len(state.history) == len(state.arrivals) == 1
+    assert state.ewma["level_m"][2] == 1
