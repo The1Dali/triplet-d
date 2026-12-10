@@ -28,6 +28,11 @@ class ReplayCache:
     def add(self, sender: str, message_id: str) -> None:
         self._seen[(sender, message_id)] = self._clock()
 
+    def forget(self, sender: str) -> None:
+        """A layer restarted (status online again): its ids start over (the Twin's rd0000001-... after a
+        reset), so the ids it sent before the restart no longer say anything about replays."""
+        self._seen = {k: t for k, t in self._seen.items() if k[0] != sender}
+
     def _cleanup(self, now: float) -> None:
         limit = now - self.window_s
         self._seen = {k: t for k, t in self._seen.items() if t >= limit}

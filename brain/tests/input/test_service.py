@@ -102,6 +102,37 @@ def test_it11_twin_status_offline(ready):
     assert ready.bus.on("brain/event")[-1]["event"] == "layer_offline"
 
 
+def _reading_ids(h):
+    return [r["correlation_id"] for r in h.bus.on("brain/internal/reading")]
+
+
+def test_twin_restart_lets_its_reading_ids_start_over(ready):
+    # Seen in the compose run of 10 December: after a Twin reset its reading ids start again at rd0000001,
+    # and the Brain refused them for 60 s as replays (2484 E_REPLAY). offline then online = a restart.
+    ready.send("twin/status", ready.body(status="online"))
+    ready.send_reading(id="rd0000017-WAT-01.flow_rate")
+    ready.send("twin/status", ready.body(status="offline"))
+    ready.send("twin/status", ready.body(status="online"))
+    ready.send_reading(id="rd0000017-WAT-01.flow_rate")
+    assert _reading_ids(ready) == ["rd0000017-WAT-01.flow_rate"] * 2
+
+
+def test_repeated_id_without_restart_is_still_a_replay(ready):
+    ready.send("twin/status", ready.body(status="online"))
+    ready.send_reading(id="rd0000017-WAT-01.flow_rate")
+    ready.send("twin/status", ready.body(status="online"))   # online again without offline: no restart
+    ready.send_reading(id="rd0000017-WAT-01.flow_rate")
+    assert _reading_ids(ready) == ["rd0000017-WAT-01.flow_rate"]
+
+
+def test_guardian_restart_does_not_forget_twin_ids(ready):
+    ready.send_reading(id="rd0000017-WAT-01.flow_rate")
+    ready.send("guardian/status", ready.guardian(status="offline"), key=GUARDIAN_KEY)
+    ready.send("guardian/status", ready.guardian(status="online"), key=GUARDIAN_KEY)
+    ready.send_reading(id="rd0000017-WAT-01.flow_rate")
+    assert _reading_ids(ready) == ["rd0000017-WAT-01.flow_rate"]
+
+
 def test_last_will_payload_is_old_but_accepted(ready):
     will = ready.guardian(status="offline", timestamp=ready.clock.iso(-3600))
     ready.send("guardian/status", will, key=GUARDIAN_KEY)
