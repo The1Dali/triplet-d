@@ -26,3 +26,4 @@ real_twin_overlay: config/overlays/real-twin   # --real-twin adds this to BRAIN_
 twin_bridge: src.twin_bridge   # --real-twin: the REAL Twin over MCP instead of the mock Twin (config/twin-bridge.yaml)
 real_guardian_overlay: config/overlays/real-guardian   # --real-guardian adds this to BRAIN_CONFIG_OVERLAY
 guardian_bridge: src.guardian_bridge   # --real-guardian: the REAL Guardian (REST + WS) instead of the mock (config/guardian-bridge.yaml)
+runlog: src.runlog   # --real-twin: the Brain's part of the Twin's run log, brain/run-logs (config/runlog.yaml)

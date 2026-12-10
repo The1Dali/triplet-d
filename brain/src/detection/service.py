@@ -48,7 +48,7 @@ from typing import Any, Callable
 
 from ..common import config
 from ..common.events import publish_event
-from ..common.ids import IdGenerator
+from ..common.ids import IdGenerator, node_of
 from ..common.log import EventLogger, utc_now_iso
 from ..common.models import SEVERITY_RANK, Incident, IncidentEvidence
 from .sensors import SensorState
@@ -114,6 +114,7 @@ class Track:
     incident: OpenIncident | None = None
     announced: set[str] = field(default_factory=set)   # rejected sensors already on the timeline
     hold_since: float | None = None                     # opening held for the case memory since
+    guardian_hold_since: float | None = None            # opening held for a Guardian verdict since
 
 
 class DetectionService:
@@ -143,6 +144,10 @@ class DetectionService:
         # live state
         self.sensors: dict[str, SensorState] = {}
         self.trust: dict[str, tuple[str, float | None]] = {}   # sensor_id -> (verdict, score)
+        self.trust_at: dict[str, float] = {}                     # sensor_id -> when that verdict arrived
+        self._lift: set[str] = set()                             # suspect sensors counted fully (assess)
+        self.recent: dict[str, deque] = {}                       # judged sensor -> (ts, value), suspect_corroboration
+        self._corroborated: set[tuple[str, str]] = set()         # (zone, type) whose suspects were corroborated
         self.guardian_online = True
         self.twin_status: str | None = None
         self.calls: deque[Call] = deque(maxlen=2000)        # a flood call counts for an hour (calls.by_category)
@@ -179,6 +184,7 @@ class DetectionService:
                 self.on_call(msg)
             elif topic.startswith(_prefix(t["trust"]["topic"])):
                 self.trust[msg["sensor_id"]] = (msg["verdict"], msg.get("trust_score"))
+                self.trust_at[msg["sensor_id"]] = self.clock()
             elif topic.startswith(_prefix(t["layer_status"]["topic"])):
                 if msg.get("layer") == "guardian":
                     self.guardian_online = msg.get("status") != "offline"
@@ -226,6 +232,13 @@ class DetectionService:
         ts = _event_time(msg.get("timestamp"), self.clock())
         if st.last_ts is not None and ts < st.last_ts:
             return                                    # out of order: a newer one is already counted
+        sc = self.cfg.get("suspect_corroboration") or {}
+        if int(sc.get("min_nodes", 0) or 0) >= 2 and st.type in (sc.get("types") or []):
+            keep = float(sc.get("reference_window_s", [90, 30])[0]) + 600
+            q = self.recent.setdefault(sid, deque())
+            q.append((ts, float(msg["value"])))
+            while q and q[0][0] < ts - keep:
+                q.popleft()
         verdict = self.trust.get(sid, (None, None))[0]
         changed = st.update(float(msg["value"]), ts, msg.get("correlation_id"), self.scfg,
                             learn=verdict != "rejected", peer=self._peer_median(st, ts))
@@ -266,6 +279,8 @@ class DetectionService:
         verdict, score = self.trust[sensor_id]
         if verdict == "rejected":
             return float(t["rejected"]), True
+        if sensor_id in self._lift:                      # suspect, corroborated by other nodes (assess)
+            return float((self.cfg.get("suspect_corroboration") or {}).get("weight", 1.0)), True
         if verdict == "suspicious":
             return float(score if score is not None else t["suspicious_default"]), True
         return float(score if score is not None else t["trusted_default"]), True
@@ -295,6 +310,88 @@ class DetectionService:
 
     def assess(self, zone: str, itype: str, now: float, is_open: bool,
                citywide: tuple[bool, float | None]) -> Assessment:
+        """One zone and incident type. With suspect_corroboration (real Guardian): a sensor the Guardian calls
+        `suspect` counts fully when the readings of at least min_nodes different nodes agree and none is rejected.
+        The Guardian's contract: suspect = "corroborate before acting"; the Brain does the corroboration."""
+        a = self._assess(zone, itype, now, is_open, citywide)
+        sc = self.cfg.get("suspect_corroboration") or {}
+        need, types = int(sc.get("min_nodes", 0) or 0), set(sc.get("types") or [])
+        if need < 2 or not a.sources or itype not in (sc.get("incident_types") or []):
+            self._corroborated.discard((zone, itype))
+            return a
+        readings = [s for s in a.sources if s.kind == "reading"]
+        suspect = {s.key for s in readings if self.trust.get(s.key, (None, None))[0] == "suspicious"
+                   and (self.decls.get(s.key) or {}).get("type") in types}
+        if not suspect:
+            self._corroborated.discard((zone, itype))
+            return a
+        since = min(s.since for s in readings if s.key in suspect)
+        nodes = {node_of(s.key) for s in readings}
+        own = set((self.cfg["incidents"][itype].get("sensors") or {}).keys())   # a jam is backed by traffic only
+        moved = self._moved_nodes(zone, since, exclude=nodes, types=types & own, sc=sc)
+        nodes |= {node_of(sid) for sid, _ in moved}
+        if len(nodes) < need:
+            self._corroborated.discard((zone, itype))
+            return a
+        self._lift = suspect
+        try:
+            a = self._assess(zone, itype, now, is_open, citywide)
+        finally:
+            self._lift = set()
+        sp = float(sc.get("support_p", 0.1))
+        for sid, frac in moved:                          # the agreeing nodes become (support) evidence
+            st = self.sensors[sid]
+            w, verified = self.weight(sid)
+            if w <= 0:
+                continue
+            desc = f"{sid} {st.last_value:.3g} {st.unit}, {frac:+.0%} since the signal started (corroborates)".strip()
+            a.sources.append(Source(sid, "reading", "support", sp,
+                                    [IncidentEvidence(source_id=sid, kind="reading", value=round(st.last_value, 3),
+                                                      unit=st.unit, trust=round(w, 2))],
+                                    since, st.last_corr, desc, verified, 0.0))
+        if moved and a.sources:
+            rest = 1.0
+            for src in a.sources:
+                rest *= 1.0 - src.p
+            conf = 1.0 - rest
+            cap = self.cfg["incidents"][itype].get("max_without_call")   # as in _assess: no call, capped
+            if cap is not None and not any(src.kind == "call" for src in a.sources):
+                conf = min(conf, float(cap))
+            a.confidence = max(a.confidence, conf)
+        if (zone, itype) not in self._corroborated:
+            self._corroborated.add((zone, itype))
+            self.log.info("guardian_suspect_corroborated", zone_id=zone, type=itype, suspect=sorted(suspect),
+                          nodes=sorted(nodes), moved={k: round(v, 2) for k, v in moved},
+                          confidence=round(a.confidence, 2))
+        return a
+
+    def _moved_nodes(self, zone: str, since: float, *, exclude: set[str], types: set[str],
+                     sc: dict[str, Any]) -> list[tuple[str, float]]:
+        """Sensors of other nodes in the zone that moved the bad way by at least min_move_frac (per type) against
+        their median in reference_window_s = [start, end] seconds before the signal started. A slow incident is
+        learned into the running baseline of the nodes it spreads to (live run 2026-12-09: TRF-07 congestion
+        32 % -> 62 % over a 60 s ramp, never abnormal), so they are compared with their own past, not the baseline."""
+        w0, w1 = (float(x) for x in sc.get("reference_window_s", [90, 30]))
+        fracs = sc.get("min_move_frac") or {}
+        out: list[tuple[str, float]] = []
+        for sid, st in self.sensors.items():
+            if st.zone_id != zone or st.type not in types or node_of(sid) in exclude or st.last_value is None:
+                continue
+            if self.trust.get(sid, (None, None))[0] == "rejected":
+                continue
+            past = [v for t, v in self.recent.get(sid, ()) if since - w0 <= t <= since - w1]
+            if len(past) < 3:
+                continue
+            ref = statistics.median(past)
+            if not ref:
+                continue
+            frac = st._bad_side(st.last_value - ref) / abs(ref)
+            if frac >= float(fracs.get(st.type, fracs.get("default", 0.25))):
+                out.append((sid, frac))
+        return out
+
+    def _assess(self, zone: str, itype: str, now: float, is_open: bool,
+                citywide: tuple[bool, float | None]) -> Assessment:
         spec = self.cfg["incidents"][itype]
         comb = self.cfg["combine"]
         stale_s = float(self.scfg["stale_s"])
@@ -408,6 +505,27 @@ class DetectionService:
                           confidence=round(a.confidence, 2), wait_s=wait)
         return now - tr.hold_since < wait
 
+    def _held_for_guardian(self, tr: Track, a: Assessment, now: float) -> bool:
+        """The real Guardian judges some sensor types a few seconds after the Brain sees their readings (the relay
+        sends every 5-10 s). Wait up to guardian_wait.wait_s for a verdict that arrived after the signal started,
+        so a fake reading is rejected before an incident opens (live run 2026-12-09: a fake flood opened 1 s
+        before the Guardian's `untrusted`). A rejected sensor already counts for nothing (weight 0); a source the
+        Guardian does not judge, a call, or the Guardian offline end the wait. After wait_s the incident opens."""
+        gw = self.cfg.get("guardian_wait") or {}
+        wait, types = float(gw.get("wait_s", 0) or 0), set(gw.get("types") or [])
+        if not wait or not types or not self.guardian_online or any(s.kind == "call" for s in a.sources):
+            return False
+        judged = [s for s in a.sources if s.kind == "reading" and (self.decls.get(s.key) or {}).get("type") in types]
+        if not judged:
+            return False
+        if any(self.trust_at.get(s.key, float("-inf")) >= s.since for s in judged):
+            return False                                   # the Guardian has seen the signal and did not reject it
+        if tr.guardian_hold_since is None:
+            tr.guardian_hold_since = now
+            self.log.info("incident_held_for_guardian", zone_id=a.zone_id, type=a.type,
+                          sensors=[s.key for s in judged], confidence=round(a.confidence, 2), wait_s=wait)
+        return now - tr.guardian_hold_since < wait
+
     def _cleared_at(self, zone: str, spec: dict[str, Any], now: float) -> float | None:
         """When live, trusted primary sensors of the zone reported it back to normal.
 
@@ -489,8 +607,10 @@ class DetectionService:
                 self._announce_rejected(tr, a)
                 tr.open_streak = tr.open_streak + 1 if a.confidence >= float(lc["open_threshold"]) else 0
                 if tr.open_streak == 0:
-                    tr.hold_since = None
-                if tr.open_streak >= int(lc["open_checks"]) and not self._held_for_case(tr, a, now):
+                    tr.hold_since = tr.guardian_hold_since = None
+                if (tr.open_streak >= int(lc["open_checks"]) and not self._held_for_case(tr, a, now)
+                        and not self._held_for_guardian(tr, a, now)):
+                    tr.guardian_hold_since = None
                     self._open(tr, a, now)
                 continue
             if a.confidence < float(lc["close_threshold"]) or not a.sources:

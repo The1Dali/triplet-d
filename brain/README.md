@@ -170,10 +170,15 @@ export GUARDIAN_VERDICT_KEY=...     # the Guardian's GUARDIAN_HMAC_KEY  (or secr
 python run.py --real-twin --real-guardian --mock-llm
 ```
 
+**All three layers with one command** (Twin, Guardian, relay, Brain, Twin dashboard; Ctrl+C stops them):
+`python tools/demo_stack.py --dashboard`. What to show, the URLs and the known limits: [`docs/demo-runbook.md`](docs/demo-runbook.md).
+
 `--real-guardian` starts the bridge instead of the mock Guardian and adds `config/overlays/real-guardian`, which turns
 on safety rule **S8**: an action is sent only when at least one reading of the incident that the Guardian judges
 (`s8_sensor_types`: traffic and water) has a `trusted` verdict that arrived within `s8_max_age_s` (30 s, the Guardian's
-verdict TTL). That is the Guardian's fail-safe rule (missing, expired or not trusted = not trusted), applied with the
+verdict TTL). Detection also waits up to 8 s (`guardian_wait`) before opening an incident on those sensors, until a
+verdict from after the signal started arrives, so a fake reading the Guardian rejects never opens one. The Guardian's
+alerts appear on the timeline as red `guardian_alert` rows (topic `guardian/alert/{zone}`). That is the Guardian's fail-safe rule (missing, expired or not trusted = not trusted), applied with the
 verdicts it streams, so no extra request is needed before acting. Evidence the Guardian does not judge (power, air
 quality, calls: the relay does not send them) is left to S1 to S6; while the Guardian is offline, S6 decides.
 

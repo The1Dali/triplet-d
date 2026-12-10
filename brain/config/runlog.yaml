@@ -1,0 +1,13 @@
+# Run-log writer (src/runlog): the Brain's part of the Twin's run log (R2), so the Twin's dashboard and its merge step
+# (python -m twin.logmerge) show the Brain's decisions next to the Twin's readings and actions.
+# Format: the Twin's (twin/src/twin/runlog.py): one JSON line per event, run_id, event_id (brain-<start>-000001), timestamp
+# (the Twin's simulated time), tick, wall (real clock), layer, event_type, caused_by, data. File:
+# <dir>/<run_id>.brain.jsonl, where the Twin's dashboard looks (twin/config/twin.yaml dashboard.sources:
+# ../brain/run-logs). run_id, tick and time come from the Twin's get_clock (as its own stand-in Brain does).
+# Started by `python run.py --real-twin`.
+dir: run-logs                 # relative to brain/
+# Refusals by these safety rules also write an `escalation` (the Guardian did not trust the evidence, or the target is
+# quarantined): a person should look.
+escalate_rules: [S1, S2, S8]
+logging:
+  file: logs/runlog.jsonl

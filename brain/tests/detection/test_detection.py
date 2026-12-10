@@ -398,3 +398,79 @@ def test_a_redelivered_call_counts_once(make_city, bus):
     for _ in range(3):                                   # QoS 1 redelivery of the same call
         city.s.handle("brain/internal/call", json.dumps(msg))
     assert len([c for c in city.s.calls if c.call_id == "call-dup"]) == 1
+
+
+# --- waiting for the real Guardian before opening (guardian_wait) -----------------------------
+
+def _guardian_wait(det_cfg, wait_s=8):
+    import copy
+    cfg = copy.deepcopy(det_cfg)
+    cfg["guardian_wait"] = {"wait_s": wait_s, "types": ["water_level"]}
+    return cfg
+
+
+def test_guardian_wait_off_by_default_opens_at_once(make_city, bus):
+    city = make_city()
+    city.trust_all()                                   # verdicts from before the flood
+    city.step(WARMUP)
+    city.overrides[("zone-01", "water_level")] = flood(city.n + 1)
+    city.step(5)
+    assert len(bus.incidents(status="opened")) == 1
+
+
+def test_fake_flood_rejected_while_held_never_opens(make_city, bus, det_cfg):
+    """Live run 2026-12-09: a fake flood opened 1 s before the real Guardian's `untrusted`. Held until the
+    Guardian judges a reading taken since the signal started, the rejection comes first."""
+    city = make_city(cfg=_guardian_wait(det_cfg))
+    city.trust_all()
+    city.step(WARMUP)
+    city.overrides[("zone-01", "water_level")] = flood(city.n + 1)
+    city.step(5)                                       # would have opened by now without the wait
+    assert bus.incidents() == []
+    city.trust("water-01", "rejected", 0.0)            # the Guardian's verdict on the fake readings
+    city.step(30)
+    assert bus.incidents() == []
+
+
+def test_real_flood_opens_when_the_guardian_trusts_it(make_city, bus, det_cfg):
+    city = make_city(cfg=_guardian_wait(det_cfg))
+    city.trust_all()
+    city.step(WARMUP)
+    city.overrides[("zone-01", "water_level")] = flood(city.n + 1)
+    city.step(5)
+    assert bus.incidents() == []
+    city.trust("water-01", "trusted", 0.95)
+    city.step(2)
+    [inc] = bus.incidents(status="opened")
+    assert inc["type"] == "flood" and inc["zone_id"] == "zone-01"
+
+
+def test_slow_guardian_does_not_block_a_real_flood(make_city, bus, det_cfg):
+    city = make_city(cfg=_guardian_wait(det_cfg, wait_s=8))
+    city.trust_all()
+    city.step(WARMUP)
+    city.overrides[("zone-01", "water_level")] = flood(city.n + 1)
+    city.step(15)                                      # no new verdict at all: opens after the wait
+    assert len(bus.incidents(status="opened")) == 1
+
+
+def test_guardian_offline_no_wait(make_city, bus, det_cfg):
+    city = make_city(cfg=_guardian_wait(det_cfg))
+    city.trust_all()
+    city.guardian("offline")
+    city.step(WARMUP)
+    city.overrides[("zone-01", "water_level")] = flood(city.n + 1)
+    city.step(5)
+    assert len(bus.incidents(status="opened")) == 1
+
+
+def test_real_guardian_overlay_turns_the_wait_on(monkeypatch):
+    from src.common import config
+    monkeypatch.setenv("BRAIN_CONFIG_OVERLAY", "config/overlays/real-guardian")
+    config.load.cache_clear()
+    try:
+        gw = config.load("detection")["guardian_wait"]
+        assert gw["wait_s"] == 8 and "water_level" in gw["types"] and "traffic_speed" in gw["types"]
+    finally:
+        monkeypatch.delenv("BRAIN_CONFIG_OVERLAY")
+        config.load.cache_clear()

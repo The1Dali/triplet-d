@@ -3,7 +3,7 @@
 # Brain's broker, sealed with the guardian-brain key. Started by `python run.py --real-guardian` instead of the mock.
 #
 #   WS  /v1/ws/verdicts      {"type": "verdict"}  -> guardian/verdict/{brain sensor id}   (signature checked first)
-#                            {"type": "alert"}    -> logged (timeline: the Guardian's own screen, :8100/timeline)
+#                            {"type": "alert"}    -> guardian/alert/{brain zone}: a red row on the Brain timeline
 #   GET /v1/containment      every containment_every_s -> guardian/quarantine/{brain id} quarantined / released
 #   GET /health              every health_every_s      -> guardian/status online / degraded / offline
 #

@@ -53,8 +53,9 @@ def token_from_headers(headers: Mapping[str, str]) -> str | None:
 # Who may call what. Tools in HIDDEN_TOOLS do not even appear in the tool list for anyone else,
 # and calling them without access gives the same "Unknown tool" error as a tool that does not exist.
 LAYERS = frozenset({Identity.CITY_BRAIN, Identity.GUARDIAN})
-# The relay is the smallest caller: it may read the clock, the readings and the action list, preview and actuate.
-# It gets no containment tool, no city graph, no node list and no scenario tool, and it is not allowed on the live feed.
+# The relay is the smallest caller: it may read the clock, the readings and the action list, preview and actuate,
+# and carry the Guardian's three containment orders through its command door.
+# It gets no other containment tool, no city graph, no node list and no scenario tool, and it is not allowed on the live feed.
 RELAY_ONLY = frozenset({Identity.RELAY})
 ACTORS = frozenset({Identity.CITY_BRAIN, Identity.RELAY})      # who may preview and actuate (a token is still needed)
 TOOL_ACCESS: dict[str, frozenset[Identity] | None] = {     # None = anyone, even without a key
@@ -68,10 +69,10 @@ TOOL_ACCESS: dict[str, frozenset[Identity] | None] = {     # None = anyone, even
     "get_city_graph": LAYERS,                          # nodes, links, distances, zones, roads (ours, agreed with CIVIS 23 Oct)
     "get_nearest_nodes": LAYERS,                       # closest nodes to one node, optional domain or role filter (ours)
     "get_containment_state": LAYERS,                   # which devices are cut off, caps used (ours, not in the spec)
-    "isolate_sensor": frozenset({Identity.GUARDIAN}),  # the permission table: only Guardian contains
-    "quarantine_device": frozenset({Identity.GUARDIAN}),
+    "isolate_sensor": frozenset({Identity.GUARDIAN, Identity.RELAY}),  # the permission table: Guardian contains, the relay carries his orders
+    "quarantine_device": frozenset({Identity.GUARDIAN, Identity.RELAY}),
     "rollback_reading": frozenset({Identity.GUARDIAN}),
-    "release_device": frozenset({Identity.GUARDIAN}),  # ours, not in the spec
+    "release_device": frozenset({Identity.GUARDIAN, Identity.RELAY}),  # ours, not in the spec
     "get_quarantine_lane": frozenset({Identity.GUARDIAN}),   # held data stays away from the Brain (ours)
     "run_scenario": frozenset({Identity.SCENARIO}),
 }

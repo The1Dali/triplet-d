@@ -1,0 +1,21 @@
+# Real-Guardian overlay (python run.py --real-guardian): merged on top of config/detection.yaml.
+# Before opening an incident on readings the Guardian judges (the relay sends cameras, water level and flow), wait
+# up to wait_s for a Guardian verdict that arrived after the signal started. The relay sends every 5-10 s.
+guardian_wait:
+  wait_s: 8
+  types: [traffic_speed, traffic_flow, traffic_density, water_level, water_flow]
+
+# The Guardian's contract: `suspect` = "corroborate before acting". A real jam is `suspect` for the Guardian (its
+# zone-wide vote outvotes the linked nodes: 0 agree / 7 disagree, live run 2026-12-09) while the Twin spreads it to
+# the linked traffic nodes on purpose. The Brain corroborates: 2 different nodes agreeing, none rejected.
+suspect_corroboration:
+  min_nodes: 2
+  incident_types: [traffic_jam, flood]   # where a node moving the same way is real corroboration
+  types: [traffic_speed, traffic_flow, traffic_density, water_level, water_flow]
+  weight: 1.0
+  # Another node agrees when its reading moved the bad way by this fraction against its own median in the reference
+  # window (seconds before the signal started): a slow jam is learned into the baseline of the nodes it spreads to.
+  # Live run 2026-12-09: TRF-07 congestion 32 % -> 62 % (+90 %), speed 35 -> 24 km/h (-31 %).
+  reference_window_s: [90, 30]
+  min_move_frac: {traffic_density: 0.25, traffic_speed: 0.15, traffic_flow: 0.2, water_level: 0.15, water_flow: 0.2, default: 0.25}
+  support_p: 0.1             # weight of an agreeing node as evidence (shown on the incident)

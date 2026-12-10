@@ -22,6 +22,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..common.ids import NODE_PATTERN, node_of
+
 
 @dataclass(slots=True)
 class Device:
@@ -80,13 +82,30 @@ class SafetyRules:
         self.risky = list(cfg.get("risky_actions", []))
         self.s8_max_age_s = float(cfg.get("s8_max_age_s", 30))
         self.s8_types = set(cfg.get("s8_sensor_types", []))
+        self.s8_suspect_nodes = int(cfg.get("s8_suspect_min_nodes", 0) or 0)
+        self.node_pattern = str(cfg.get("node_pattern", NODE_PATTERN))
 
     # --- helpers ------------------------------------------------------------------------
 
+    def _ok_since_start(self, s: Source) -> bool:
+        return (s.verdict_since_start and s.verdict_age_s is not None and s.verdict_age_s <= self.s8_max_age_s)
+
+    def _suspects_corroborated(self, judged: list[Source]) -> bool:
+        """The Guardian's `suspect` means "corroborate before acting": readings of s8_suspect_min_nodes different
+        nodes with a `trusted` or `suspicious` verdict since the incident started, and none `rejected` since."""
+        if self.s8_suspect_nodes < 2:
+            return False
+        if any(s.verdict == "rejected" and s.verdict_since_start for s in judged):
+            return False
+        ok = [s for s in judged if s.verdict in ("trusted", "suspicious") and self._ok_since_start(s)]
+        return len({node_of(s.source_id, self.node_pattern) for s in ok}) >= self.s8_suspect_nodes
+
     def s8_waiting(self, sources: list[Source]) -> bool:
-        """S8 failed only because no judged reading has a verdict from after the incident started yet (none of
-        them was found not trusted since): worth waiting for the Guardian's next verdict."""
+        """S8 failed, but a new verdict could still pass it: worth holding the action for the Guardian's next
+        verdict (or, with s8_suspect_min_nodes, for another node to back a `suspect` reading)."""
         judged = [s for s in sources if s.kind == "reading" and s.sensor_type in self.s8_types]
+        if self.s8_suspect_nodes >= 2:
+            return bool(judged) and not any(s.verdict == "rejected" and s.verdict_since_start for s in judged)
         late = [s for s in judged if s.verdict is None or not s.verdict_since_start]
         bad_since = [s for s in judged if s.verdict_since_start and s.verdict is not None and s.verdict != "trusted"]
         return bool(late) and not bad_since
@@ -165,6 +184,8 @@ class SafetyRules:
             judged = [s for s in c.sources if s.kind == "reading" and s.sensor_type in self.s8_types]
             fresh = [s for s in judged if s.verdict == "trusted" and s.verdict_age_s is not None
                      and s.verdict_age_s <= self.s8_max_age_s and s.verdict_since_start]
+            if judged and not fresh and self._suspects_corroborated(judged):
+                fresh = judged                         # `suspect` from enough different nodes, none rejected
             if judged and not fresh:
                 seen = ", ".join(f"{s.source_id} " + (f"{s.verdict} {s.verdict_age_s:.0f} s ago"
                                                      + ("" if s.verdict_since_start else ", before the incident")

@@ -37,12 +37,16 @@ class TwinReader:
         if self._stack is not None:
             await self._stack.aclose()
 
+    async def call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Run one MCP tool and return its structured result. A tool error becomes TwinError."""
+        result = await self._client.call_tool(tool, args)
+        if result.is_error:
+            raise TwinError(result.content[0].text if result.content else f"{tool} failed")
+        return result.structured_content
+
     async def readings(self) -> dict[str, Any]:
         """The latest readings of every sensor this caller may see (`get_readings`): run_id, tick, tick_seconds, readings."""
-        result = await self._client.call_tool("get_readings", {})
-        if result.is_error:
-            raise TwinError(result.content[0].text if result.content else "get_readings failed")
-        return result.structured_content
+        return await self.call("get_readings", {})
 
     async def health(self) -> dict[str, Any]:
         response = await self._http.get(self.url + "/health")

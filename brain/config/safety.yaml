@@ -48,4 +48,7 @@ s8_max_age_s: 30
 # it (live run 2026-12-09: a fake flood opened 1 s before the Guardian's `untrusted`). An action without such a
 # verdict yet is held up to s8_wait_s (the relay sends every 5-10 s), then refused. 0 = refuse at once.
 s8_wait_s: 12
+# A Guardian `suspect` ("corroborate before acting") passes S8 when readings of this many different nodes have a
+# trusted or suspicious verdict since the incident started and none is rejected. 0 = only `trusted` passes.
+s8_suspect_min_nodes: 0
 s8_sensor_types: []          # the sensor types the Guardian judges; set by the real-guardian overlay
