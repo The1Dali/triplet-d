@@ -148,3 +148,14 @@ logging:
 guardian_wait:
   wait_s: 0
   types: []
+
+# A Guardian `suspect` reading counts fully (weight) when readings of at least min_nodes different nodes agree and
+# none is rejected (src/detection/service.py assess). Off here; on with --real-guardian.
+suspect_corroboration:
+  min_nodes: 0
+  incident_types: []
+  types: []
+  weight: 1.0
+  reference_window_s: [90, 30]
+  min_move_frac: {default: 0.25}
+  support_p: 0.1

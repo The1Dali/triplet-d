@@ -162,10 +162,11 @@ class Runner:
                    f"msgs/s before {ref}, lowest during {low}" if ref is not None else "no input_stats to compare")
 
     async def jam(self) -> None:
-        t0 = now_iso(); print(f"\n[jam] real_jam at TRF-01, hold 90 ticks ({t0})", flush=True)
-        await self.scenario("real_jam", {"node_id": "TRF-01", "delay_ticks": 1, "ramp_ticks": 10, "hold_ticks": 90,
+        ramp = int(self.args.jam_ramp_ticks)
+        t0 = now_iso(); print(f"\n[jam] real_jam at TRF-01, ramp {ramp} ticks, hold 90 ticks ({t0})", flush=True)
+        await self.scenario("real_jam", {"node_id": "TRF-01", "delay_ticks": 1, "ramp_ticks": ramp, "hold_ticks": 90,
                                          "fade_ticks": 10})
-        await asyncio.sleep(75)
+        await asyncio.sleep(65 + ramp)                   # the jam is fully built after the ramp
         inc = self.logs.incidents(t0)
         self.check("jam: traffic_jam opened in industrial", ("traffic_jam", "industrial") in inc, inc or "none")
         if not self.logs.actuators_declared():
@@ -236,6 +237,8 @@ def main() -> int:
     ap.add_argument("--twin-env-file", help="read TWIN_KEY_SCENARIO from this file (e.g. ../twin/.env)")
     ap.add_argument("--twin-stop-cmd", help="shell command that stops the Twin (restart check)")
     ap.add_argument("--twin-start-cmd", help="shell command that starts the Twin again (restart check)")
+    ap.add_argument("--jam-ramp-ticks", type=int, default=10,
+                    help="ticks the real jam takes to build up (Twin scenario ramp_ticks; the Guardian checks rates)")
     ap.add_argument("--json", help="also write the results here")
     args = ap.parse_args()
     args.only = [c for c in args.only.split(",") if c]
