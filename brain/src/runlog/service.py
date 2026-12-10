@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,14 @@ class RunLog:
         self.incidents: dict[str, str] = {}        # incident_id -> "traffic_jam in industrial"
         self.decisions: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
+        # event ids unique to this writer's start (as the Brain's command ids): the Twin's dashboard keeps ONE event per
+        # (layer, event_id), and another file with `brain-000001` (e.g. the Twin team's stand-in Brain in
+        # twin/run-logs/) would hide ours (live run 2026-12-10)
+        n, digits, out = int(time.time()), "0123456789abcdefghijklmnopqrstuvwxyz", ""
+        while n:
+            n, r = divmod(n, 36)
+            out = digits[r] + out
+        self.session = out or "0"
 
     # --- inputs -------------------------------------------------------------------------
 
@@ -80,7 +89,7 @@ class RunLog:
             path = self.dir / f"{stamp['run_id']}.brain.jsonl"
             self.dir.mkdir(parents=True, exist_ok=True)
             number = (sum(1 for _ in open(path, encoding="utf-8")) if path.exists() else 0) + 1   # a restart continues
-            event_id = f"brain-{number:06d}"
+            event_id = f"brain-{self.session}-{number:06d}"
             line = {"run_id": stamp["run_id"], "event_id": event_id, "timestamp": stamp.get("time"),
                     "tick": stamp.get("tick"), "wall": _wall(), "layer": "brain", "event_type": event_type,
                     "caused_by": caused_by or [], "data": {k: v for k, v in data.items() if v is not None}}

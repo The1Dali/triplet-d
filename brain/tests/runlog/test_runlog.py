@@ -65,7 +65,8 @@ def test_lines_have_the_twins_fields_and_numbering_continues(rl, tmp_path):
     first, second = lines(rl)
     assert set(first) == TWIN_KEYS and first["layer"] == "brain" and first["event_type"] == "decision"
     assert (first["run_id"], first["tick"], first["timestamp"]) == ("run-42-001", 312, "2026-12-10T09:30:49.000Z")
-    assert (first["event_id"], second["event_id"]) == ("brain-000001", "brain-000002")
+    assert first["event_id"] == f"brain-{rl.session}-000001" and second["event_id"].endswith("-000002")
+    assert first["event_id"] != "brain-000001"        # never the stand-in's ids: the dashboard keeps one per id
     assert "chosen_action" not in second["data"]                    # null fields are left out
 
 
