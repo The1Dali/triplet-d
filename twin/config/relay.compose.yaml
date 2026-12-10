@@ -1,6 +1,6 @@
 # Copy of relay.yaml for the Docker network. Used with TWIN_RELAY_CONFIG=config/relay.compose.yaml. A test keeps the two files in step.
 # Relay settings: the Twin's face toward the Guardian. Addresses and mappings live HERE, never in code.
-# Built from the Guardian's Interface Card 1.0 (contract_version "1.0"). NOT yet run against his real Guardian code.
+# Built from the Guardian's Interface Card 1.0 (contract_version "1.0"). Run against his real Guardian on 9 and 10 December 2026 (Test Book rows real-guardian-fake-reading and compose-guardian-containment).
 # Secrets are not here: TWIN_HMAC_KEY (signs readings), TWIN_API_KEY (our key at his door) and TWIN_KEY_RELAY come from the environment.
 
 guardian:
@@ -8,9 +8,9 @@ guardian:
   contract_version: "1.0"             # sent in every reading; he rejects any other value
 
 twin:
-  url: http://twin:8000          # the Twin this relay reads from and (later) acts on, by service name on port 8000 (twin.yaml's `server`).
+  url: http://twin:8000          # the Twin this relay reads from and acts on (the command door), by service name on port 8000 (twin.yaml's `server`).
 
-# The relay's own small web server: /health now, and the door his Guardian sends commands to (POST /tools/{action}) later.
+# The relay's own small web server: /health, and the door his Guardian sends commands to (POST /tools/{action}).
 # 8101 is the port his own Twin stand-in uses, so his default settings find us.
 server:
   host: 0.0.0.0

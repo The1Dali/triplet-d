@@ -1,5 +1,5 @@
 # Three layers on one network: Twin (with its relay), Guardian, City Brain, plus the Brain's MQTT broker.
-# DRAFT: not run yet. The README says nothing about a one-command start until a run has left a log.
+# Run once on 10 December 2026 (Test Book row compose-guardian-containment). It is a few steps, not a one-command start.
 #
 # First time, from the repo root (each line once):
 #   mkdir -p logs twin/run-logs brain/run-logs brain/logs/compose guardian/logs guardian/data
