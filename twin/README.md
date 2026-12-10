@@ -23,7 +23,7 @@ python -m twin
 Then open http://127.0.0.1:8000/health. Never commit `.env`. The repo is public, so the fake keys in `.env.example`
 (`dev-...-change-me`) are known to everyone. Use them only for a quick test on your own machine (`cp .env.example .env`
 on Linux/macOS, `copy .env.example .env` on Windows). The Twin then prints a warning at start. For any run that
-another machine can reach (the compose stack, a joint run, a demo) use `python -m twin.make_env`. To get new keys later,
+another machine can reach (the compose stack, a joint run, a demo) use `python -m twin.make_env` (add `--relay` for the compose stack). To get new keys later,
 run `python -m twin.make_env --force` (it replaces only the three key lines).
 
 Try a call as another layer would make it. In each terminal, first load the keys of `.env` into it (Linux/macOS/Git Bash):
@@ -434,7 +434,7 @@ This is reference data: no tool and no cap checks distances.
 * **Log:** `run-logs/<run_id>.twin.jsonl`, merged into `logs/`. Fields: `run_id`, `event_id`, `timestamp`, `tick`, `layer`, `event_type`, `caused_by`, `data`.
 * **Implemented:** everything on the card, including the city graph (`get_city_graph`, `get_nearest_nodes`), which is our own extra (not required by the spec).
 * **Planned, not built:** two-step commit (`commit_action`) and `get_flagged_readings`. Telecom and Waste were cut on 2 Nov.
-* **Relay (bridge to the Guardian), built so far:** the optional `relay` caller, the readings translator and the sender (`src/twin/relay/`, settings in `config/relay.yaml`). The sender reads the Twin's latest readings, converts them into the Guardian's signed envelopes at his intervals (cameras 10 s, water level and flow 5 s) and pushes them to his `/v1/readings`; it reports on `/health` (port 8101). The translator reproduces the worked signature in his card (Interface Card 1.0). **Not built yet:** the door that receives his commands, token signing and containment. Tested against a STAND-IN of his reading door written from his card (`mocks/standin_guardian_door.py`), **never against his real Guardian code**.
+* **Relay (bridge to the Guardian), built so far:** the optional `relay` caller, the readings translator and the sender (`src/twin/relay/`, settings in `config/relay.yaml`). The sender reads the Twin's latest readings, converts them into the Guardian's signed envelopes at his intervals (cameras 10 s, water level and flow 5 s) and pushes them to his `/v1/readings`; it reports on `/health` (port 8101). The translator reproduces the worked signature in his card (Interface Card 1.0). The command door (`POST /tools/{action}`: isolate, quarantine, release) is built and has run with the real Guardian (see `../TESTBOOK.md`). **Not built yet:** token signing by the relay.
   Run it (a joint run needs the real-time clock):
   ```
   python -m twin.make_env --relay-only        # adds TWIN_KEY_RELAY to your .env, nothing else changes

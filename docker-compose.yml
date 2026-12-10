@@ -1,10 +1,14 @@
 # Three layers on one network: Twin (with its relay), Guardian, City Brain, plus the Brain's MQTT broker.
 # Run once on 10 December 2026 (Test Book row compose-guardian-containment). It is a few steps, not a one-command start.
 #
+# Run it on Linux. WSL (Linux inside Windows) should work but has not been tried. Native Windows does not: the
+# commands use Unix shell syntax and twin.compose_env reads the Linux user and group ids.
+#
 # First time, from the repo root (each line once):
 #   mkdir -p logs twin/run-logs brain/run-logs brain/logs/compose guardian/logs guardian/data
 #   (cd brain && python tools/setup.py)                    certificates and broker accounts
-#   (cd twin && python -m twin.make_env)                   the Twin's own keys
+#   (cd twin && python -m twin.make_env --relay)           the Twin's own keys, relay key included
+#     (if twin/.env already exists: python -m twin.make_env --relay-only)
 #   (cd twin && python -m twin.compose_env)                writes twin/compose.env (git-ignored, mode 600)
 # Start:
 #   docker compose --env-file twin/compose.env up --build
