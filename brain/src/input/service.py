@@ -246,6 +246,7 @@ class InputService:
             layer = a.source
             if b.status == "online" and self.layers.reported[layer] != "online":
                 self.checker.seq.reset(layer)   # a restarted layer starts its seq over
+                self.checker.replay.forget(layer)   # and its ids (a Twin reset sends rd0000001-... again)
             self.layers.reported[layer] = b.status
             if layer == "guardian" and b.status != "offline" and not a.retained:
                 self.layers.last_guardian_msg = self.clock()
