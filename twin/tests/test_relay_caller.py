@@ -1,8 +1,9 @@
 """The relay: an optional fourth caller for a bridge that signs tokens on behalf of the Guardian's approved calls.
 
 It exists only when TWIN_KEY_RELAY is set. It is the smallest caller: it may read the clock, the readings and the
-action list, preview, and actuate. Everything else (containment, node list, city graph, scenarios, live feed) stays
-closed to it. A token is still needed for every action, and the Twin trusts whatever key `tokens.guardian_public_key`
+action list, preview, actuate, and carry the Guardian's containment orders through the relay's command door.
+Everything else (the other containment tools, node list, city graph, scenarios, live feed) stays closed to it. A token
+is still needed for every action, and the Twin trusts whatever key `tokens.guardian_public_key`
 names: with a relay, that is the relay's key.
 """
 import base64
@@ -26,7 +27,8 @@ from twin.make_env import KEY_NAMES, RELAY_KEY_NAME, main, new_keys
 from twin.settings import ConfigError, Secrets, Settings, load_settings
 
 RELAY_KEY = "relay-test-key"
-RELAY_TOOLS = {"get_capabilities", "get_readings", "get_clock", "list_actions", "preview_action", "actuate"}
+RELAY_TOOLS = {"get_capabilities", "get_readings", "get_clock", "list_actions", "preview_action", "actuate",
+               "isolate_sensor", "quarantine_device", "release_device"}
 _n = itertools.count(1)
 
 
@@ -113,7 +115,10 @@ async def test_the_relay_can_read_the_clock_readings_and_actions(relay_twin):
 async def test_the_relay_is_refused_everything_else(relay_twin, tool, args):
     async with connect(relay_twin, RELAY_KEY) as c:
         r = await c.call_tool(tool, args)
-    assert r.is_error and "FORBIDDEN" in r.content[0].text
+    if tool in ("isolate_sensor", "quarantine_device", "release_device"):
+        assert not r.is_error
+    else:
+        assert r.is_error and "FORBIDDEN" in r.content[0].text
 
 
 async def test_the_scenario_tool_stays_hidden_from_the_relay(relay_twin):
