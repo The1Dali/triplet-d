@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 from guardian.config import Condition
@@ -29,6 +31,18 @@ def _seed(h: Harness, sensor_id: str, stype: str, zone: str, value: dict[str, An
     s.latest_verdict = Verdict(verdict_id=f"v-{sensor_id}", sensor_id=sensor_id, sequence_no=n, status=status,
                                trust_score=1.0, ts=T0, expires_at=T0, zone_id=zone,
                                self_consistent=self_consistent)
+
+
+def _set_latest_traffic_reading(h: Harness, sensor_id: str, zone: str, value: dict[str, Any],
+                                dt: int, status: Status = Status.trusted) -> None:
+    s = h.g.state.get(sensor_id)
+    assert s is not None
+    r = reading(sensor_id, "traffic_camera", zone, value, seq=4, dt=dt)
+    h.g.state.accept(r, h.clock.now())
+    s.history.append(HistEntry(r.ts, r.value, status))
+    s.latest_verdict = Verdict(verdict_id=f"v-{sensor_id}", sensor_id=sensor_id, sequence_no=4, status=status,
+                               trust_score=1.0, ts=T0, expires_at=T0, zone_id=zone,
+                               self_consistent=True)
 
 
 def test_l4_rate_zscore_flatline(harness: Harness) -> None:
@@ -120,6 +134,139 @@ def test_l5_real_jam_uses_adjacent_port_camera(harness: Harness) -> None:
 
     assert results[0].reason_code == "corroborated"
     assert agreeing_sources == 2
+
+
+def test_l5_local_jam_trends_ignore_distant_calm_cameras(harness: Harness) -> None:
+    baseline = {"vehicle_count": 40, "avg_speed_kmh": 45.0, "congestion_score": 0.3}
+    spread = {"vehicle_count": 68, "avg_speed_kmh": 32.0, "congestion_score": 0.5}
+    calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
+    for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
+        _seed(harness, sid, "traffic_camera", zone, baseline, n=3)
+        _set_latest_traffic_reading(harness, sid, zone, spread, dt=29)
+    far_zones = ["zone-03", "zone-03", "zone-08", "zone-08", "zone-07", "zone-07", "zone-dip-1-2"]
+    for i, zone in enumerate(far_zones, 1):
+        _seed(harness, f"cam-far-{i:02d}", "traffic_camera", zone, calm, n=3)
+
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2",
+                        {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73},
+                        seq=28, dt=30)
+    results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
+
+    assert results[0].reason_code == "corroborated"
+    assert agreeing_sources == 2
+
+
+async def test_pipeline_trusts_rate_flagged_jam_with_local_trend_support(
+        harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
+    target_baseline = {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}
+    peer_baseline = {"vehicle_count": 40, "avg_speed_kmh": 45.0, "congestion_score": 0.3}
+    peer_spread = {"vehicle_count": 68, "avg_speed_kmh": 32.0, "congestion_score": 0.5}
+    calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
+    _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2", target_baseline, n=3)
+    for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
+        _seed(harness, sid, "traffic_camera", zone, peer_baseline, n=3)
+        _set_latest_traffic_reading(harness, sid, zone, peer_spread, dt=11)
+    for i, zone in enumerate(("zone-03", "zone-08", "zone-07", "zone-dip-1-2"), 1):
+        _seed(harness, f"cam-far-{i:02d}", "traffic_camera", zone, calm, n=3)
+
+    verdict = (await harness.push(envelope(
+        sensor_id="cam-trf-01", sensor_type="traffic_camera", zone_id="zone-dip-1-2",
+        value={"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73},
+        seq=4, ts=T0 + timedelta(seconds=12),
+    )))[0]
+
+    target = harness.g.state.get("cam-trf-01")
+    assert verdict["status"] == "trusted"
+    assert target is not None and target.latest_verdict is not None
+    assert target.latest_verdict.corroborating_sources == 2 and not target.latest_verdict.notable
+
+
+async def test_pipeline_keeps_isolated_spoof_untrusted_despite_distant_jams(
+        harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
+    target_baseline = {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}
+    calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
+    distant_jam = {"vehicle_count": 120, "avg_speed_kmh": 8.0, "congestion_score": 0.9}
+    _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2", target_baseline, n=3)
+    for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
+        _seed(harness, sid, "traffic_camera", zone, calm, n=3)
+    for i, zone in enumerate(("zone-03", "zone-08", "zone-07", "zone-dip-1-2"), 1):
+        _seed(harness, f"cam-far-{i:02d}", "traffic_camera", zone, distant_jam, n=3)
+
+    verdict = (await harness.push(envelope(
+        sensor_id="cam-trf-01", sensor_type="traffic_camera", zone_id="zone-dip-1-2",
+        value=distant_jam, seq=4, ts=T0 + timedelta(seconds=12),
+    )))[0]
+
+    assert verdict["status"] == "untrusted"
+    assert "no_neighbour_congestion_corroboration" in verdict["reasons"]
+
+
+def test_l5_distant_jams_do_not_corroborate_an_isolated_camera(harness: Harness) -> None:
+    calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
+    jam = {"vehicle_count": 120, "avg_speed_kmh": 8.0, "congestion_score": 0.9}
+    for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
+        _seed(harness, sid, "traffic_camera", zone, calm, n=3)
+    for i, zone in enumerate(("zone-03", "zone-03", "zone-08", "zone-08", "zone-07", "zone-07"), 1):
+        _seed(harness, f"cam-far-{i:02d}", "traffic_camera", zone, jam, n=3)
+
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=28, dt=30)
+    results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
+
+    assert results[0].reason_code == "no_neighbour_congestion_corroboration"
+    assert agreeing_sources == 0
+
+
+def test_l5_untrusted_or_stale_traffic_neighbors_cannot_corroborate(harness: Harness) -> None:
+    baseline = {"vehicle_count": 40, "avg_speed_kmh": 45.0, "congestion_score": 0.3}
+    spread = {"vehicle_count": 68, "avg_speed_kmh": 32.0, "congestion_score": 0.5}
+    neighbors = (("cam-trf-07", "zone-dip-1-2", Status.trusted),
+                 ("cam-trf-04", "zone-07", Status.untrusted))
+    for sid, zone, status in neighbors:
+        _seed(harness, sid, "traffic_camera", zone, baseline, n=3, status=status)
+        _set_latest_traffic_reading(harness, sid, zone, spread, dt=29, status=status)
+    harness.g.state.get("cam-trf-07").stale = True  # type: ignore[union-attr]
+
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2",
+                        {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73},
+                        seq=28, dt=30)
+    results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
+
+    assert results[0].reason_code == "insufficient_corroboration"
+    assert agreeing_sources == 0
+
+
+def test_l5_one_trusted_local_trend_is_not_enough(harness: Harness) -> None:
+    baseline = {"vehicle_count": 40, "avg_speed_kmh": 45.0, "congestion_score": 0.3}
+    spread = {"vehicle_count": 68, "avg_speed_kmh": 32.0, "congestion_score": 0.5}
+    for sid, zone, status in (("cam-trf-07", "zone-dip-1-2", Status.trusted),
+                              ("cam-trf-04", "zone-07", Status.untrusted)):
+        _seed(harness, sid, "traffic_camera", zone, baseline, n=3, status=status)
+        _set_latest_traffic_reading(harness, sid, zone, spread, dt=29, status=status)
+
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2",
+                        {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73},
+                        seq=28, dt=30)
+    results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
+
+    assert results[0].reason_code == "insufficient_corroboration"
+    assert agreeing_sources == 1
+
+
+def test_l5_unverdict_local_camera_readings_do_not_count(harness: Harness) -> None:
+    baseline = {"vehicle_count": 40, "avg_speed_kmh": 45.0, "congestion_score": 0.3}
+    spread = {"vehicle_count": 68, "avg_speed_kmh": 32.0, "congestion_score": 0.5}
+    for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
+        _seed(harness, sid, "traffic_camera", zone, baseline, n=3)
+        r = reading(sid, "traffic_camera", zone, spread, seq=4, dt=29)
+        harness.g.state.accept(r, harness.clock.now())
+
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2",
+                        {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73},
+                        seq=28, dt=30)
+    results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
+
+    assert results[0].reason_code == "insufficient_corroboration"
+    assert agreeing_sources == 0
 
 
 def test_l5_second_caller(harness: Harness) -> None:

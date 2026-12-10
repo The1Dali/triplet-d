@@ -9,6 +9,13 @@ adjacency:
   zone-dip-2-3: [zone-03, zone-dip-1-4, zone-08]
   zone-07: [zone-03, zone-dip-1-2, zone-08]
   zone-08: [zone-03, zone-dip-1-2, zone-dip-1-4, zone-07, zone-dip-2-3]
+# Traffic peers are Guardian sensor IDs linked by the current Twin road graph.
+# A configured entry replaces the broad zone scope for that camera. Keep this map
+# aligned with the Twin topology if its seed or generated graph changes.
+traffic_camera_neighbors:
+  cam-trf-01: [cam-trf-04, cam-trf-07]
+traffic_trend_window_s: 30
+traffic_trend_sigma: 3
 # rules[<sensor_type>] or rules["emergency_call:<incident_type>"] -> list of sources.
 # A source sensor "agrees" when it is in the same event state (thresholds.events) as the target.
 # presence_only sources vote only when present (a second caller); absence is not disagreement.

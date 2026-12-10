@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import operator
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from guardian.config import Condition, Crosschecks, Thresholds
@@ -57,10 +57,40 @@ class CrosscheckDetector:
         v = s.latest_verdict
         if s.stale or v is None or s.latest_reading is None or self.is_contained(s.sensor_id):
             return False
+        if v.sequence_no != s.latest_reading.sequence_no:
+            return False
         if abs((ts - s.latest_reading.ts).total_seconds()) > self.cc.corroboration_window_s:
             return False
         # trusted, or self-consistent and merely awaiting corroboration itself (avoids event deadlock)
         return v.status == Status.trusted or (v.self_consistent and v.status != Status.untrusted)
+
+    def _traffic_trend(self, s: SensorState) -> bool:
+        latest = s.latest_reading
+        if latest is None:
+            return False
+        start = latest.ts - timedelta(seconds=self.cc.traffic_trend_window_s)
+        baseline = next((entry for entry in s.history
+                         if entry.status == Status.trusted and start <= entry.ts < latest.ts), None)
+        if baseline is None:
+            return False
+
+        fields = self.t.fields.get("traffic_camera", {})
+        current = latest.value
+        previous = baseline.value
+        values = ("vehicle_count", "avg_speed_kmh", "congestion_score")
+        if any(not isinstance(current.get(name), int | float) or isinstance(current.get(name), bool)
+               or not isinstance(previous.get(name), int | float) or isinstance(previous.get(name), bool)
+               for name in values):
+            return False
+        sigma = self.cc.traffic_trend_sigma
+        return (
+            current["vehicle_count"] - previous["vehicle_count"]
+            >= fields["vehicle_count"].noise_floor * sigma
+            and previous["avg_speed_kmh"] - current["avg_speed_kmh"]
+            >= fields["avg_speed_kmh"].noise_floor * sigma
+            and current["congestion_score"] - previous["congestion_score"]
+            >= fields["congestion_score"].noise_floor * sigma
+        )
 
     def check(self, r: Reading, claim_event: bool) -> tuple[list[LayerResult], int]:
         """Returns results and the number of distinct agreeing sources."""
@@ -78,12 +108,21 @@ class CrosscheckDetector:
                                 and abs((r.ts - ts).total_seconds()) <= self.cc.corroboration_window_s):
                             votes.append((src.key, f"caller:{other}", True))
                 continue
-            for s in self.state.in_zones(zones, src.sensor_type):
+            if (r.sensor_type == "traffic_camera" and src.sensor_type == "traffic_camera"
+                    and r.sensor_id in self.cc.traffic_camera_neighbors):
+                peers = self.cc.traffic_camera_neighbors[r.sensor_id]
+                sources = [s for peer in dict.fromkeys(peers)
+                           if (s := self.state.get(peer)) is not None and s.sensor_type == src.sensor_type]
+            else:
+                sources = self.state.in_zones(zones, src.sensor_type)
+            for s in sources:
                 if s.sensor_id == r.sensor_id or not self._source_ok(s, r.ts):
                     continue
                 assert s.latest_reading is not None
                 prev = s.history[-2].value if len(s.history) >= 2 else None
                 event = self.in_event(s.sensor_type, s.latest_reading.value, prev)
+                if r.sensor_type == "traffic_camera" and src.sensor_type == "traffic_camera":
+                    event = event or self._traffic_trend(s)
                 if src.presence_only and not event:
                     continue
                 votes.append((src.key, s.sensor_id, event == claim_event))
