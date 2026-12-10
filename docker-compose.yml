@@ -1,2 +1,133 @@
-# PLACEHOLDER. Not a working compose file.
-# To be written once the three layers' start commands are agreed.
+# Three layers on one network: Twin (with its relay), Guardian, City Brain, plus the Brain's MQTT broker.
+# Run once on 10 December 2026 (Test Book row compose-guardian-containment). It is a few steps, not a one-command start.
+#
+# Run it on Linux. WSL (Linux inside Windows) should work but has not been tried. Native Windows does not: the
+# commands use Unix shell syntax and twin.compose_env reads the Linux user and group ids.
+#
+# First time, from the repo root (each line once):
+#   mkdir -p logs twin/run-logs brain/run-logs brain/logs/compose guardian/logs guardian/data
+#   (cd brain && python tools/setup.py)                    certificates and broker accounts
+#   (cd twin && python -m twin.make_env --relay)           the Twin's own keys, relay key included
+#     (if twin/.env already exists: python -m twin.make_env --relay-only)
+#   (cd twin && python -m twin.compose_env)                writes twin/compose.env (git-ignored, mode 600)
+# Start:
+#   docker compose --env-file twin/compose.env up --build
+# Dashboard: run it on the host, not in a container: (cd twin && python -m twin.dashboard), http://127.0.0.1:8080.
+# It reads the folders the containers write into: twin/run-logs, logs, brain/run-logs.
+# Before a repeat run, move the old run files away: logs/, twin/run-logs/, brain/run-logs/, guardian/logs/, guardian/data/.
+#
+# Ports are bound to 127.0.0.1 only. Every service gets only the keys it needs, no key is written in this file.
+# Tokens: the Twin runs UNSIGNED here, because the Brain's bridge sends unsigned stand-in tokens.
+
+name: triplet-d
+
+x-host-user: &host-user "${HOST_UID:?run python -m twin.compose_env first}:${HOST_GID:?run python -m twin.compose_env first}"
+x-twin-build: &twin-build
+  context: ./twin
+  args:
+    TWIN_UID: "${HOST_UID}"
+    TWIN_GID: "${HOST_GID}"
+x-python-port-check: &twin-health
+  # opens a connection to the service's own port; no assumption about which web paths exist
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 10s
+
+services:
+  # The Brain team's broker. The service must keep the name "broker": it is the host name in the broker's certificate.
+  # It runs as the host user so it can read the 0600 password file in brain/secrets/broker.
+  broker:
+    image: eclipse-mosquitto:2
+    user: *host-user
+    volumes:
+      - ./brain/broker:/mosquitto/config:ro
+      - ./brain/secrets/broker:/mosquitto/secrets:ro
+    ports: ["127.0.0.1:8883:8883"]
+    restart: unless-stopped
+
+  twin:
+    build: *twin-build
+    image: triplet-d-twin
+    environment:
+      TWIN_TOKEN_MODE: unsigned
+      TWIN_CLOCK_START: now                         # same as brain/tools/demo_stack.py, so readings carry current times
+      TWIN_MCP_ALLOWED_HOSTS: "twin:*"              # the Brain reaches the Twin as twin:8000; without it HTTP 421 (twin/src/twin/mcp_hosts.py)
+      TWIN_KEY_CITY_BRAIN: "${TWIN_KEY_CITY_BRAIN}"
+      TWIN_KEY_GUARDIAN: "${TWIN_KEY_GUARDIAN}"
+      TWIN_KEY_SCENARIO: "${TWIN_KEY_SCENARIO}"
+      TWIN_KEY_RELAY: "${TWIN_KEY_RELAY}"
+    volumes:
+      - ./twin/run-logs:/app/twin/run-logs
+      - ./logs:/app/logs
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      <<: *twin-health
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+
+  guardian:
+    build: ./guardian
+    image: triplet-d-guardian
+    user: *host-user
+    environment:
+      TWIN_HMAC_KEY: "${TWIN_HMAC_KEY}"
+      TWIN_API_KEY: "${TWIN_API_KEY}"
+      GUARDIAN_HMAC_KEY: "${GUARDIAN_HMAC_KEY}"
+      BRAIN_API_KEY: "${BRAIN_API_KEY}"
+      OPS_API_KEY: "${OPS_API_KEY}"
+      TWIN_TOOLS_API_KEY: "${TWIN_TOOLS_API_KEY}"   # sent to the relay's command door as X-API-Key
+      TWIN_BASE_URL: http://relay:8101               # where the Guardian sends isolate / quarantine / release orders
+      LOG_DIR: /app/logs
+      GUARDIAN_DB_PATH: /app/data/guardian.db
+    volumes:
+      - ./guardian/logs:/app/logs
+      - ./guardian/data:/app/data
+    ports: ["127.0.0.1:8100:8100"]
+    # the image carries its own health check (GET /health)
+
+  # The Twin's relay: same image as the Twin, other command. Sends readings to the Guardian, carries its orders back.
+  relay:
+    build: *twin-build
+    image: triplet-d-twin
+    command: ["python", "-m", "twin.relay"]
+    environment:
+      TWIN_RELAY_CONFIG: config/relay.compose.yaml   # addresses guardian:8100 and twin:8000, listens on 0.0.0.0
+      TWIN_KEY_RELAY: "${TWIN_KEY_RELAY}"
+      TWIN_HMAC_KEY: "${TWIN_HMAC_KEY}"
+      TWIN_API_KEY: "${TWIN_API_KEY}"
+      TWIN_TOOLS_API_KEY: "${TWIN_TOOLS_API_KEY}"
+    depends_on:
+      twin: {condition: service_healthy}
+      guardian: {condition: service_healthy}
+    ports: ["127.0.0.1:8101:8101"]
+    healthcheck:
+      <<: *twin-health
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8101), 2)"]
+
+  brain:
+    build: ./brain
+    image: triplet-d-brain
+    user: "${HOST_UID}"                              # reads brain/secrets (mode 0600)
+    # Add nothing to use the mock LLM. With Ollama reachable on the host, remove "--mock-llm".
+    command: ["python", "run.py", "--real-twin", "--real-guardian", "--mock-llm"]
+    depends_on:
+      broker: {condition: service_started}
+      twin: {condition: service_healthy}
+      guardian: {condition: service_healthy}
+      relay: {condition: service_healthy}
+    environment:
+      BRAIN_CONFIG_OVERLAY: config/overlays/docker
+      TWIN_URL: http://twin:8000
+      GUARDIAN_URL: http://guardian:8100
+      TWIN_KEY_CITY_BRAIN: "${TWIN_KEY_CITY_BRAIN}"
+      GUARDIAN_BRAIN_API_KEY: "${BRAIN_API_KEY}"
+      GUARDIAN_VERDICT_KEY: "${GUARDIAN_HMAC_KEY}"
+    volumes:
+      - ./brain/secrets:/app/brain/secrets:ro
+      - ./brain/logs/compose:/app/logs               # the timeline's per-run files (timeline/); not mixed with the Twin's merged logs
+      - ./brain/logs:/app/brain/logs                 # the Brain's module logs; their live checker reads them on the host
+      - ./brain/run-logs:/app/brain/run-logs         # the Brain's part of the run log; the Twin dashboard reads it
+    ports:
+      - "127.0.0.1:8090:8090"                        # Brain timeline
+      - "127.0.0.1:8095:8095"                        # Brain graph context
+    extra_hosts: ["host.docker.internal:host-gateway"]   # Ollama on the host

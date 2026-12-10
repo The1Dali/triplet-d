@@ -155,6 +155,23 @@ async def test_quarantine_needs_reason_and_twin_failure_enforces_locally(harness
     assert any(e["data"].get("kind") == "twin_unreachable" for e in harness.events())
 
 
+async def test_twin_http_200_rejection_is_audited_as_failure(harness: Harness) -> None:
+    async def rejected(name: str, payload: dict) -> dict:  # type: ignore[type-arg]
+        return {"status": "rejected", "twin_status": "rejected", "code": "CAP_EXCEEDED"}
+
+    harness.g.twin.call_tool = rejected  # type: ignore[method-assign]
+    record = await harness.g.containment.isolate("wl-port-03", "zone-07", "test", [])
+
+    assert record is not None and harness.g.containment.is_isolated("wl-port-03")
+    events = harness.events()
+    failure = next(e for e in events if e["data"].get("kind") == "twin_rejected")
+    assert failure["type"] == "error"
+    assert "CAP_EXCEEDED" in failure["summary"]
+    assert failure["data"]["twin_reply"]["status"] == "rejected"
+    assert not any(e["type"] == "action" and e["data"].get("kind") == "isolate_sensor"
+                   and e.get("actuator_id") == "wl-port-03" for e in events)
+
+
 def test_rollback_view_variants() -> None:
     from collections import deque
 

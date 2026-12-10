@@ -1,0 +1,12 @@
+relay-1  | 2026-12-10 11:44:35,605 INFO twin.relay: tools isolate_sensor sensor 'wl-sh-03': ok
+relay-1  | INFO:     172.20.0.4:49092 - "POST /tools/isolate_sensor HTTP/1.1" 200 OK
+relay-1  | 2026-12-10 11:44:35,684 INFO twin.relay: tools isolate_sensor sensor 'wl-sh-04': ok
+relay-1  | INFO:     172.20.0.4:49092 - "POST /tools/isolate_sensor HTTP/1.1" 200 OK
+relay-1  | 2026-12-10 11:44:35,813 INFO twin.relay: tools isolate_sensor sensor 'wl-wat-01': ok
+relay-1  | INFO:     172.20.0.4:49092 - "POST /tools/isolate_sensor HTTP/1.1" 200 OK
+relay-1  | 2026-12-10 11:44:35,852 INFO twin.relay: tools isolate_sensor sensor 'wl-wat-02': ok
+relay-1  | INFO:     172.20.0.4:49092 - "POST /tools/isolate_sensor HTTP/1.1" 200 OK
+relay-1  | 2026-12-10 11:44:35,899 INFO twin.relay: tools isolate_sensor sensor 'wl-wat-05': rejected
+relay-1  | INFO:     172.20.0.4:49092 - "POST /tools/isolate_sensor HTTP/1.1" 200 OK
+relay-1  | 2026-12-10 11:51:45,720 INFO twin.relay: tools clear_quarantine sensor 'wl-wat-05': ok
+relay-1  | INFO:     172.20.0.4:42448 - "POST /tools/clear_quarantine HTTP/1.1" 200 OK
