@@ -4,7 +4,7 @@ The Twin is the simulated city: sensors that report readings, actuators that act
 the City Brain and the Guardian call. It runs on its own. This README only covers the Twin. How the three layers
 fit together will be in the root `INTEGRATION.md` (still a draft). What the Twin sends and receives is in `INTERFACE.md`.
 
-**Status (6 Dec 2026): 727 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has not been run against Triplet D's Brain or Guardian yet. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller (plus an optional fourth, the `relay`, which exists only when `TWIN_KEY_RELAY` is set and may only read, preview and actuate), `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
+**Status (10 Dec 2026): 924 tests pass and 18 are skipped (fresh `pytest` run inside `twin/`).** This is the Phase 1 Twin carried into Triplet D. It has run with Triplet D's Brain and Guardian through the root docker-compose.yml; results, including failures, are in ../TESTBOOK.md. Built: the city generated from a seed, a simulated clock, 120 sensor readings per tick on the live feed and through `get_readings`, one key per caller (plus an optional fourth, the `relay`, which exists only when `TWIN_KEY_RELAY` is set and may read, preview, actuate, `isolate_sensor`, `quarantine_device` and `release_device`), `actuate` behind the token gate with idempotency and caps, dry-run preview (`preview_action`), containment tools, attack scenarios and one real incident (`real_jam`), the run log, the dashboard, scripted stand-ins for the Brain and the Guardian (`mocks/`), and optional TimescaleDB history and Redis action state (both off by default). Not built: two-step commit, undo of committed actions, and actuator effects on the city. The signed-token check (Ed25519) is built and tested but off in the default config (see "Known limits right now").
 
 ## Run it
 
@@ -130,7 +130,7 @@ With no `params` it starts at SH-05 (the first traffic node that carries a signa
 | List nodes, readings, actions, the clock | Yes | `example_client.py` tools above |
 | Make the Twin act through the trust gate | Yes, with test tokens | `token_tool.py` plus `actuate` |
 | See the city as a map and a timeline screen (R3) | **Yes** | `python -m twin.dashboard`, see "The dashboard" below. The map and timeline show logged events; the newest sensor values come from the Twin's live feed, so a quiet Twin still shows a moving tick |
-| Start a scenario with one command or button (R2) | **Yes, one command** | `run_scenario` starts an attack or the real jam. One trigger script per scenario is not in this repo yet (see "Scenario scripts"). There is no button yet |
+| Start a scenario with one command or button (R2) | **Yes, one command** | `run_scenario` starts an attack or the real jam. The trigger scripts are `scenarios/twin_*.py`, run from the repo root (see "Scenario scripts"). There is no button yet |
 | A log file for every run (R2) | **Yes, the Twin's part** | see "The run log" below. The format (JSON Lines, one part file per layer) is the Twin's own, used in Phase 1. Triplet D has not agreed one yet. The merged file only holds the other layers' events once they write their parts |
 | Mock Brain and mock Guardian that call the Twin on their own (R1) | **Yes**, thin scripted stand-ins made by the Twin team | `python mocks/mock_brain.py incident --fake-jam`, see "Stand-ins" below |
 | Faults, attacks and one real incident | **Yes**, fake reading, stuck sensor, exact replay, and the real traffic jam `real_jam` | `run_scenario` above |
@@ -165,7 +165,7 @@ Limits: normal readings are not logged, so a verdict that points at one will not
 
 ## Scenario scripts (R2)
 
-The spec (R2) asks for one trigger and one log file per scenario. The Phase 1 triplet had one script per scenario and a saved log per run. Those scripts and logs stay in the old repository, because they name Phase 1 partners. Triplet D's scripts will go in `../scenarios/` (repo root, not inside `twin/`) and their logs in `../logs/`, once the partners' layers run. Until then, `run_scenario` starts each attack or the real jam with one command (see "Command the Twin by hand"), and the stand-ins in `mocks/` play the Brain and the Guardian.
+The spec (R2) asks for one trigger and one log file per scenario. The trigger scripts are `scenarios/twin_*.py` at the repo root; run one from there, with the Twin already running from `twin/`. Export `TWIN_KEY_SCENARIO` first; each script refuses if it is unset. Each starts its scenario and leaves a merged log in `logs/`. The stand-ins in `mocks/` play the Brain and the Guardian.
 
 ## The dashboard (R3)
 
@@ -389,7 +389,7 @@ This is reference data: no tool and no cap checks distances.
 | Sensor model, simulated clock, readings on the live feed, `get_readings`, `get_clock` | Done 6 Oct |
 | `actuate` with the trust gate, idempotency, caps, `list_actions` | Done 6 Oct |
 | Scenario engine (fake reading, stuck sensor, exact replay) | **Done 7 Oct**; the real jam `real_jam` was added on 3 Nov |
-| Scenario trigger scripts and logs (R2) | Phase 1 scripts live in the old repo. Not copied here, to be rebuilt against Triplet D's layers |
+| Scenario trigger scripts and logs (R2) | Trigger scripts in `scenarios/twin_*.py`, run from the repo root; one merged log per run in `logs/` |
 | Run log: part file, private file, merge (R2) | **Done 7 Oct**. The format is the Twin's own, Triplet D has not agreed one yet |
 | Containment tools (isolate, quarantine, rollback, release) | **Done 7 Oct** |
 | Shared log format, dashboard (dark look, node style spec, made-up map) | **Done 7 Oct, restyled 10 Oct** |
