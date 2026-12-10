@@ -12,7 +12,7 @@ Each program's output goes to logs/demo/<name>.log. Ctrl+C stops them in reverse
 
 Keys. The Twin's own keys come from twin/.env (python -m twin.make_env). The keys shared by the Twin's relay, the
 Guardian and the Brain's guardian bridge (TWIN_KEY_RELAY, TWIN_HMAC_KEY, TWIN_API_KEY, GUARDIAN_HMAC_KEY,
-BRAIN_API_KEY, OPS_API_KEY) are read from secrets/demo-keys.env, made once with random values when missing
+BRAIN_API_KEY, OPS_API_KEY, and TWIN_TOOLS_API_KEY for the relay's command door) are read from secrets/demo-keys.env, made once with random values when missing
 (git-ignored, 0600). They are passed as environment variables: no file of the Twin or the Guardian is changed.
 
 The Guardian runs with its own Python (guardian/.venv, made by `cd guardian && make install`), or --guardian-python.
@@ -33,7 +33,8 @@ from pathlib import Path
 
 BRAIN = Path(__file__).resolve().parents[1]
 ROOT = BRAIN.parent
-SHARED_KEYS = ["TWIN_KEY_RELAY", "TWIN_HMAC_KEY", "TWIN_API_KEY", "GUARDIAN_HMAC_KEY", "BRAIN_API_KEY", "OPS_API_KEY"]
+SHARED_KEYS = ["TWIN_KEY_RELAY", "TWIN_HMAC_KEY", "TWIN_API_KEY", "GUARDIAN_HMAC_KEY", "BRAIN_API_KEY", "OPS_API_KEY",
+               "TWIN_TOOLS_API_KEY"]   # the last: the relay's command door (#30), the Guardian's containment orders
 
 
 def venv_python(folder: Path) -> Path:

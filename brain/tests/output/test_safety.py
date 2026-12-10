@@ -368,6 +368,60 @@ def test_s8_guardian_offline_is_left_to_s6(make, safety_cfg):
     assert len(sent(h)) == 1
 
 
+def _s8_suspect(make, safety_cfg):
+    cfg = dict(safety_cfg)
+    cfg["rules"] = {**safety_cfg["rules"], "S8_fresh_verdict": True}
+    cfg["s8_sensor_types"] = ["water_level", "traffic_speed"]
+    cfg["s8_wait_s"] = 12
+    cfg["s8_suspect_min_nodes"] = 2
+    return make(safety=cfg)
+
+
+def test_s8_suspect_corroborated_by_a_second_node_passes(make, safety_cfg):
+    """The Guardian's contract: suspect = corroborate before acting. Two different nodes, none rejected."""
+    h = _s8_suspect(make, safety_cfg)
+    h.incident([{"source_id": "water-01", "kind": "reading", "trust": 0.5},
+                {"source_id": "water-02", "kind": "reading", "trust": 1.0}])
+    h.trust("water-01", "suspicious", 0.5)
+    h.trust("water-02", "trusted", 1.0)
+    h.decision(("signal-01", "priority", {}))
+    assert len(sent(h)) == 1 and refused(h) == []
+
+
+def test_s8_lone_suspect_is_held_then_refused(make, safety_cfg):
+    h = _s8_suspect(make, safety_cfg)
+    h.incident([{"source_id": "water-01", "kind": "reading", "trust": 0.5}])
+    h.trust("water-01", "suspicious", 0.5)
+    h.decision(("signal-01", "priority", {}))
+    assert sent(h) == [] and len(h.s.held) == 1          # waiting for a second node
+    h.advance(13)
+    [o] = refused(h)
+    assert o["rule"] == "S8"
+
+
+def test_s8_held_suspect_sent_when_a_second_node_joins(make, safety_cfg):
+    h = _s8_suspect(make, safety_cfg)
+    h.incident([{"source_id": "water-01", "kind": "reading", "trust": 0.5}])
+    h.trust("water-01", "suspicious", 0.5)
+    h.decision(("signal-01", "priority", {}))
+    h.advance(3)
+    h.incident([{"source_id": "water-01", "kind": "reading", "trust": 0.5},
+                {"source_id": "water-02", "kind": "reading", "trust": 1.0}], status="updated")
+    h.trust("water-02", "trusted", 1.0)
+    h.advance(1)
+    assert len(sent(h)) == 1
+
+
+def test_s8_a_rejected_node_blocks_suspect_corroboration(make, safety_cfg):
+    h = _s8_suspect(make, safety_cfg)
+    h.incident([{"source_id": "water-01", "kind": "reading", "trust": 0.5},
+                {"source_id": "water-02", "kind": "reading", "trust": 1.0}])
+    h.trust("water-01", "suspicious", 0.5)
+    h.trust("water-02", "rejected", 0.0)
+    h.decision(("signal-01", "priority", {}))
+    assert refused(h)[0]["rule"] == "S8" and sent(h) == [] and h.s.held == []
+
+
 def test_real_guardian_overlay_turns_s8_on(monkeypatch):
     from src.common import config
     monkeypatch.setenv("BRAIN_CONFIG_OVERLAY", "config/overlays/real-guardian")

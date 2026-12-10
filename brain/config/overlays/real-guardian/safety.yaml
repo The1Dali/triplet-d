@@ -5,3 +5,5 @@ rules:
 # the traffic camera (speed, vehicle count, congestion), water level and flow. Power, air quality, CO and
 # temperature are not sent to the Guardian, so S8 leaves that evidence to the other rules.
 s8_sensor_types: [traffic_speed, traffic_flow, traffic_density, water_level, water_flow]
+# `suspect` corroborated by 2 different nodes passes (a real jam: the jammed node and a linked node it spreads to).
+s8_suspect_min_nodes: 2
