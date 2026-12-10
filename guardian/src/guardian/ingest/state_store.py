@@ -101,6 +101,9 @@ class SqliteStore:
     def put_lkg(self, r: Reading) -> None:
         self.db.execute("INSERT OR REPLACE INTO lkg VALUES (?,?)", (r.sensor_id, r.model_dump_json()))
 
+    def delete_lkg(self, sensor_id: str) -> None:
+        self.db.execute("DELETE FROM lkg WHERE sensor_id=?", (sensor_id,))
+
     def all_lkg(self) -> list[Reading]:
         return [Reading.model_validate_json(r[0]) for r in self.db.execute("SELECT body FROM lkg")]
 
@@ -190,6 +193,18 @@ class StateStore:
         s.stale = False
         self.db.put_sensor(s)
         return s
+
+    def reset_stream_state(self, sensor_id: str) -> None:
+        """Discard state derived from the previous stream epoch, retaining replay boundaries."""
+        s = self.sensors.get(sensor_id)
+        if s is None:
+            return
+        s.history.clear()
+        s.lkg = None
+        s.ewma.clear()
+        s.arrivals.clear()
+        s.latest_verdict = None
+        self.db.delete_lkg(sensor_id)
 
     def set_lkg(self, r: Reading) -> None:
         self.sensors[r.sensor_id].lkg = r

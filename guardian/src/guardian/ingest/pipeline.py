@@ -84,6 +84,8 @@ class Pipeline:
         if any(not r.passed for r in results):
             return await self._finish(reading, results, threat, accepted=False)
 
+        if reading.sequence_reset:
+            self.state.reset_stream_state(reading.sensor_id)
         s = self.state.accept(reading, self.clock.now())
         if reading.sequence_reset:
             self.audit.emit("system", f"sequence reset accepted for {reading.sensor_id}",
