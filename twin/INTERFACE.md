@@ -1,46 +1,44 @@
-# Twin: Interface Card (v15, 6 Dec 2026)
+# Twin: Interface Card (v16, 10 Dec 2026)
 
-The Twin is the simulated city: it sends readings and receives actuator commands. It calls no other layer. **Tested with: Python 3.12.14 and `mcp` 2.3.0.**
+The Twin is the simulated city: it sends readings and receives actuator commands. **Tested with: Python 3.12.14 and `mcp` 2.3.0.**
 
 ## Connect and authenticate
-* MCP over HTTP, protocol `2026-07-28`: `http://<twin-host>:8000/mcp`. Live feed (SSE, needs a key): `GET /events` (`hello`, a `readings` event per tick, `heartbeat`). `GET /health` needs no key.
-* `Authorization: Bearer <key>` on every call, one key per caller: `city_brain`, `guardian`, a hidden `scenario` key, and an optional `relay` key for a bridge acting for the Guardian (on only when `TWIN_KEY_RELAY` is set). Keys live in the Twin's `.env`, never in the repo: `TWIN_KEY_CITY_BRAIN`, `TWIN_KEY_GUARDIAN`, `TWIN_KEY_SCENARIO`. `python -m twin.make_env` writes random values.
-* Time: every reading has a UTC `timestamp` (RFC 3339, milliseconds) and a `tick`. By default the clock starts on a fixed date (5 Oct 2026). For a joint run set `TWIN_CLOCK_START=now`: tick 0 is the real launch time, one tick per real second.
-* Pointing at another partner: addresses are settings in config files, never hard-coded. Twin: `config/twin.yaml` (`server` host and port, `dashboard.sources` log folders). Brain link: `config/brainlink.yaml` (`broker` address, `twin.url`, key file paths). Guardian relay: `config/relay.yaml`.
+* MCP over HTTP, protocol `2026-07-28`: `http://<twin-host>:8000/mcp`; live feed `GET /events` (SSE); `GET /health` needs no key.
+* `Authorization: Bearer <key>` per caller: `city_brain`, `guardian`, hidden `scenario`, optional `relay` when `TWIN_KEY_RELAY` is set. Keys live in the Twin's `.env`, never in the repo: `TWIN_KEY_CITY_BRAIN`, `TWIN_KEY_GUARDIAN`, `TWIN_KEY_SCENARIO`.
+* Time: each reading has a UTC `timestamp` (RFC 3339, milliseconds) and `tick`; default start 5 Oct 2026, or `TWIN_CLOCK_START=now` for tick 0 at launch, one tick per real second.
+* Addresses live in `config/twin.yaml`, `config/relay.yaml` and `config/brainlink.yaml`, not code.
 
 ## What it receives (tools)
-| Tool | Caller | Input | Returns |
-|---|---|---|---|
-| `get_capabilities` | any | none | versions, who you are, tools you may call, `features` |
-| `list_nodes`, `get_city_graph`, `get_nearest_nodes` | Brain, Guardian | `domain`?, `node_id` | nodes (GPS, sensors, actuators, neighbours); city graph; nearest nodes |
-| `get_readings`, `get_clock`, `list_actions` | Brain, Guardian, relay | optional filters | latest readings; `run_id`, `tick`; actions with `risk`, `action_cap`, `isolation_caps` |
-| `preview_action` | Brain, relay | `action`, `targets`, `params` | dry-run: old and new value, `would_pass_checks`. Changes nothing, no token |
-| `actuate` | Brain, relay | `action`, `targets`, `params`, `token`, `idempotency_key` | `committed` or `rejected`, `code` |
-| `isolate_sensor`, `quarantine_device`, `release_device` | Guardian | `device_ids`, `reason`? | `applied` or `rejected`, `changed` |
-| `rollback_reading` | Guardian | `reading_ids` | corrections (`corrected: true`, never the true value) |
-| `get_containment_state`, `get_quarantine_lane` | Brain, Guardian | none | cut-off devices, cap use, held commands |
-| `run_scenario` | `scenario` key | `name`, `params`? | names: `fake_reading`, `stuck_sensor`, `replay_exact`, `real_jam`, `list`, `stop`, `reset` |
+**Tools.** `get_capabilities` (any; identity, allowed tools); `list_nodes`, `get_city_graph`, `get_nearest_nodes` (Brain, Guardian); `get_readings`, `get_clock`, `list_actions` (Brain, Guardian, relay; readings, run/tick, actions and caps); `preview_action`, `actuate` (Brain, relay; dry run, then token-gated commit); `isolate_sensor`, `quarantine_device` (Guardian, relay; `device_ids` and optional `reason`), `release_device` (Guardian, relay; `device_ids`), `rollback_reading` (Guardian; `reading_ids`), `get_containment_state`, `get_quarantine_lane` (Guardian; containment); `run_scenario` (scenario key; `fake_reading`, `stuck_sensor`, `replay_exact`, `real_jam`, `list`, `stop`, `reset`).
 
-**The `token` for `actuate`.** The Guardian issues one token per action. It lives at most 60 seconds of Twin time and works once (spent only when the action commits). Format `g1.<payload>.<signature>`: the payload is base64url JSON: `v` (1), `iss` (`guardian`), `aud` (`twin`), `token_id`, `run_id`, `iat`, `exp` (seconds since 1970 on the Twin's clock), `action`, `targets`, `params`, `trust_score` (0 to 1) and `idempotency_key` (if present it must equal the call's key). The signature is Ed25519 over `g1.<payload>`, checked with `tokens.guardian_public_key` (Guardian's or relay's). Actions marked `preview_required` in `list_actions` (valve, grid switch) need a `preview_action` of the same request first (valid 60 ticks), else `PREVIEW_REQUIRED`.
+**The `token` for `actuate`.** One per action, at most 60 seconds of Twin time, works once (spent only on commit). `g1.<payload>.<signature>`: base64url JSON payload (`v`, `iss`, `aud`, `token_id`, `run_id`, `iat`, `exp`, `action`, `targets`, `params`, `trust_score` 0 to 1, optional `idempotency_key`); Ed25519 over `g1.<payload>`, checked with `tokens.guardian_public_key`. `preview_required` actions need a `preview_action` first (60 ticks), else `PREVIEW_REQUIRED`.
 
 ## Units (as sent in each reading)
 `vehicle_count` cars/min, `avg_speed` km/h, `congestion_index` percent (0 to 100), `water_level` cm, `flow_rate` L/s, `load_kw` kW, `voltage_v` V, `pm25` ug/m3, `co_ppm` ppm, `temperature_c` C, `emergency_calls` calls/min, `units_free` units.
 
 ## What it sends (one real example each)
-Reading in the feed (`value` is what the sensor reports, `null` = none; `lat`/`lon` = node GPS):
+Reading in the feed (`null` = none; `lat`/`lon` = node GPS):
 ```json
 {"run_id": "run-42-001", "reading_id": "rd0000007-TRF-01.avg_speed", "tick": 7, "timestamp": "2026-10-05T08:00:07.071Z",
  "node_id": "TRF-01", "device_id": "TRF-01.avg_speed", "sensor": "avg_speed", "channel": null, "value": 35.6, "unit": "km/h",
  "lat": 35.98748, "lon": 9.96593}
 ```
-After a `preview_action` of the same request, `actuate` with `{"action": "set_valve_position", "targets": ["WAT-01"], "params": {"position": 40}, "token": "...", "idempotency_key": "demo-1"}` returns:
+After a matching `preview_action`, `actuate` with `{"action": "set_valve_position", "targets": ["WAT-01"], "params": {"position": 40}, "token": "...", "idempotency_key": "demo-1"}` returns:
 ```json
 {"status": "committed", "action": "set_valve_position", "targets": ["WAT-01"], "params": {"position": 40.0}, "action_id": "ac-00001", "code": null, "replayed": false}
 ```
-A refusal is a normal result, not a crash (three valves, water cap is 2):
-```json
-{"status": "rejected", "code": "CAP_EXCEEDED", "details": {"pool": "action", "domain": "water", "cap": 2, "in_use": 0, "requested": 3, "remaining": 2}}
-```
-`isolate_sensor` with `{"device_ids": ["WAT-02.water_level"]}` returns `{"status": "applied", "changed": ["WAT-02.water_level"]}`.
+A refusal is normal: `{"status": "rejected", "code": "CAP_EXCEEDED"}`. `isolate_sensor` with `{"device_ids": ["WAT-02.water_level"]}` returns `{"status": "applied", "changed": ["WAT-02.water_level"]}`.
+
+## Relay toward the Guardian (port 8101)
+* **Sends:** signed readings to the Guardian's `/v1/readings`; cameras every 10 s, water level and flow every 5 s. Example: `{"contract_version":"1.0","sensor_id":"wl-wat-04","sensor_type":"water_level","zone_id":"zone-07","timestamp":"2026-11-02T14:03:18Z","sequence_no":4821,"value":{"level_m":1.2},"sequence_reset":false,"hmac":"<64 hex>"}`.
+* **Receives:** containment orders at `POST /tools/{action}` with header `X-API-Key` equal to `TWIN_TOOLS_API_KEY` (unset or empty: 503). Example: `{"actuator_id":"wl-wat-01","action":"isolate_sensor","justification":"guardian: zscore_outlier"}`. Actions `isolate_sensor`, `quarantine_device`, `clear_quarantine` (runs `release_device`); others 404. 401 wrong/missing key, 422 unknown sensor, 400 bad JSON. A refused order returns 200, refusal in `status`. A camera id covers three devices; a water level/flow id covers one.
+* **Authenticates:** readings carry an HMAC-SHA256 signature from `TWIN_HMAC_KEY`; calls to the Guardian carry `X-API-Key` = `TWIN_API_KEY`; relay logs in to the Twin with `TWIN_KEY_RELAY`.
+* **Repoint:** `config/relay.yaml` (`guardian.url`, `twin.url`, `server` port, `zones`, `sensor_ids`, `intervals_seconds`); key names above.
+
+## Brain link (optional)
+* **Sends:** readings over MQTT/TLS to `city/{zone}/sensor/{type}/{sensor_id}`, plus retained `twin/meta` and `twin/status` (`online`/`offline`). Example: topic `city/port/sensor/water_level/wat-02-water-level`, body `{"id":"twin-000182","timestamp":"2026-11-14T10:22:03.120Z","source":"twin","correlation_id":"rd-WAT-02.water_level","seq":3,"sensor_id":"wat-02-water-level","zone_id":"port","type":"water_level","value":1.8,"unit":"m","origin":"simulated"}` (seal field omitted: `hmacs`).
+* **Receives:** nothing; no commands.
+* **Authenticates:** TLS 1.2+ with CA and host name checked; broker login `twin` with the password in `secrets/twin-password.txt`; each envelope is HMAC-SHA256 sealed with shared keys `secrets/keys/twin-brain.key` and `twin-guardian.key`.
+* **Repoint:** `config/brainlink.yaml` (`broker.host`, `broker.port`, `ca_file`, `username`, `password_file`, `client_id`, `twin.url`, `keys`, `zones`, `sensors`). Set `TWIN_CLOCK_START=now`.
 
 **Rules** (refusal codes, caps, log, what is built): `README.md`, "Rules and status".

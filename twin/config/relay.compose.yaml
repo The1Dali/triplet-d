@@ -1,0 +1,47 @@
+# Copy of relay.yaml for the Docker network. Used with TWIN_RELAY_CONFIG=config/relay.compose.yaml. A test keeps the two files in step.
+# Relay settings: the Twin's face toward the Guardian. Addresses and mappings live HERE, never in code.
+# Built from the Guardian's Interface Card 1.0 (contract_version "1.0"). Run against his real Guardian on 9 and 10 December 2026 (Test Book rows real-guardian-fake-reading and compose-guardian-containment).
+# Secrets are not here: TWIN_HMAC_KEY (signs readings), TWIN_API_KEY (our key at his door) and TWIN_KEY_RELAY come from the environment.
+
+guardian:
+  url: http://guardian:8100          # his base URL on the Docker network, by service name. Point at another Guardian by changing this line only.
+  contract_version: "1.0"             # sent in every reading; he rejects any other value
+
+twin:
+  url: http://twin:8000          # the Twin this relay reads from and acts on (the command door), by service name on port 8000 (twin.yaml's `server`).
+
+# The relay's own small web server: /health, and the door his Guardian sends commands to (POST /tools/{action}).
+# 8101 is the port his own Twin stand-in uses, so his default settings find us.
+server:
+  host: 0.0.0.0
+  port: 8101
+
+# How often a sensor is sent, in seconds of Twin time (his card, section 4.1: cameras 10, water level 5, flow 5).
+# Faster would look like a flood to his Guardian (`flood_dos`) and would not add information.
+intervals_seconds:
+  traffic_camera: 10
+  water_level: 5
+  flow_meter: 5
+
+sender:
+  poll_seconds: 0.5                   # how often the relay asks the Twin for the latest readings (real seconds)
+  batch_max: 500                      # envelopes per POST (his limit is 1000)
+  timeout_seconds: 5                  # give up on one request to his Guardian after this long
+
+# Our zone -> the Guardian's zone. PROVISIONAL: our city has six zones, his config knows other names
+# (zone-01..03, zone-dip-*, zone-07, zone-08, zone-12). Picked so every zone accepts water readings (his rule: level up to the
+# zone's maximum, and zone-01 and zone-02 allow none). Known cost: only zone-07 and zone-08 allow grid switching in his model,
+# so grid-switch calls elsewhere will be blocked on his side (`no_switchable_grid`). To be settled by running his Guardian.
+zones:
+  port: zone-07
+  old_town: zone-08
+  centre: zone-03
+  industrial: zone-dip-1-2
+  north_hills: zone-dip-1-4
+  university: zone-dip-2-3
+
+# How a Guardian sensor_id is made from one of our node ids ({node} = the node id in lower case, e.g. wat-01).
+sensor_ids:
+  traffic_camera: "cam-{node}"
+  water_level: "wl-{node}"
+  flow_meter: "fm-{node}"

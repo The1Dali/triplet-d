@@ -1,5 +1,5 @@
 # Relay settings: the Twin's face toward the Guardian. Addresses and mappings live HERE, never in code.
-# Built from the Guardian's Interface Card 1.0 (contract_version "1.0"). NOT yet run against his real Guardian code.
+# Built from the Guardian's Interface Card 1.0 (contract_version "1.0"). Run against the real Guardian: see TESTBOOK.md.
 # Secrets are not here: TWIN_HMAC_KEY (signs readings), TWIN_API_KEY (our key at his door) and TWIN_KEY_RELAY come from the environment.
 
 guardian:
@@ -7,9 +7,9 @@ guardian:
   contract_version: "1.0"             # sent in every reading; he rejects any other value
 
 twin:
-  url: http://127.0.0.1:8000          # the Twin this relay reads from and (later) acts on. Same address as `server` in twin.yaml.
+  url: http://127.0.0.1:8000          # the Twin this relay reads from and acts on. Same address as `server` in twin.yaml.
 
-# The relay's own small web server: /health now, and the door his Guardian sends commands to (POST /tools/{action}) later.
+# The relay's own small web server: /health now, and the door his Guardian sends commands to (POST /tools/{action}).
 # 8101 is the port his own Twin stand-in uses, so his default settings find us.
 server:
   host: 127.0.0.1
