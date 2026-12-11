@@ -124,6 +124,10 @@ guardian_gate:
   max_trust_lookups: 3                # verdict requests per command, at most
   approve_decisions: [approved]       # the Guardian allows it and leaves it to the bridge
   forward_decisions: [forwarded]      # the Guardian carried it out itself
+  check_sensors:                      # actuator suffix -> prefix of the Guardian sensor that checks it, = its trust_ref
+    signal: cam                       #   trf-06-signal -> cam-trf-06 (as in guardian/config/twin_names.yaml)
+    valve: fm
+    grid: pm
 
 # Units. The Twin has no unit ids: a dispatch centre (action `dispatch`) sends N units of a type to a node.
 # The bridge declares `count` Brain units per type at the dispatch centre and turns a Brain `dispatch`

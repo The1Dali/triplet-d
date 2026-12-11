@@ -1,0 +1,11 @@
+{"ts": "2026-12-11T21:21:04.940Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-11T21:21:04.945Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": "readings again"}
+{"ts": "2026-12-11T21:21:04.947Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tb1797023780-000026", "summary": "city description: 6 zones, 93 sensors, 14 actuators, 6 units"}
+{"ts": "2026-12-11T21:21:08.978Z", "level": "WARNING", "module": "input", "event": "guardian_alert", "alert_id": "alert-c95b0aa99c", "type": "attack_during_incident", "zone_id": "industrial", "threat_level": "elevated", "devices": [], "correlation_id": "gbr-1797023779-002062"}
+{"ts": "2026-12-11T21:21:09.030Z", "level": "WARNING", "module": "input", "event": "guardian_alert", "alert_id": "alert-5ab621d018", "type": "spoofing", "zone_id": "industrial", "threat_level": "elevated", "devices": ["wat-01-water-level"], "correlation_id": "gbr-1797023779-002063"}
+{"ts": "2026-12-11T21:21:10.468Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "wat-01-water-level", "state": "quarantined", "reason": "isolation: spoofing", "correlation_id": "gbr-1797023779-002075"}
+{"ts": "2026-12-11T21:21:19.534Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2955, "rejected": 0, "msgs_per_s": 98.5, "avg_ms": 0.114, "replay_cache": 1857}
+{"ts": "2026-12-11T21:21:40.539Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "guardian", "status": "degraded", "reason": "guardian/status degraded"}
+{"ts": "2026-12-11T21:21:45.556Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "guardian", "status": "online", "reason": null}
+{"ts": "2026-12-11T21:21:49.539Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2779, "rejected": 0, "msgs_per_s": 92.6, "avg_ms": 0.107, "replay_cache": 3984}
+{"ts": "2026-12-11T21:22:19.547Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2869, "rejected": 0, "msgs_per_s": 95.6, "avg_ms": 0.108, "replay_cache": 5554}
