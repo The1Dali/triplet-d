@@ -273,3 +273,11 @@ def test_auto_command_ids_never_repeat_across_restarts():
     again = CommandIds("brain", "auto", 1_800_000_002.0)       # restarted 2 s later
     assert not used & {again.next() for _ in range(500)}
     assert CommandIds("brain", 7, 0).next() == "brain-000007"
+
+
+def test_command_names_its_incident_and_the_trusted_sensors_first(h):
+    """For the Guardian gate (twin bridge): the incident id and the readings behind it, trusted ones first."""
+    h.trust("water-01")
+    cmd = send_valve(h, evidence_sensors=["water-02"])          # water-02: no verdict yet
+    assert cmd["incident_id"] == "inc-0001"
+    assert cmd["trust_sensors"] == ["water-01", "water-02"]   # trusted first; calls are never listed

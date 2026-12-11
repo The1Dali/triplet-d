@@ -432,6 +432,10 @@ class BrainCommand(_Internal):
     target_id: str
     action: str
     parameters: dict[str, str | int | float | bool] = {}
+    # For the Guardian gate (twin bridge): the incident, and the reading sensors behind the decision, the ones the
+    # Guardian trusts first. Ignored by the Twin and its mock.
+    incident_id: str | None = None
+    trust_sensors: list[str] = []
 
 
 class BrainAlert(_Internal):

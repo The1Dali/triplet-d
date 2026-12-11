@@ -1,0 +1,8 @@
+{"ts": "2026-12-11T20:26:33.797Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-11T20:26:33.799Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": "readings again"}
+{"ts": "2026-12-11T20:26:33.807Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tb1797020476-000026", "summary": "city description: 6 zones, 93 sensors, 14 actuators, 6 units"}
+{"ts": "2026-12-11T20:26:45.405Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2829, "rejected": 0, "msgs_per_s": 94.3, "avg_ms": 0.114, "replay_cache": 1543}
+{"ts": "2026-12-11T20:27:15.411Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2904, "rejected": 0, "msgs_per_s": 96.8, "avg_ms": 0.112, "replay_cache": 4252}
+{"ts": "2026-12-11T20:27:18.805Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "sh-01-water-level", "state": "released", "reason": "released by Guardian", "correlation_id": "gbr-1797020475-002555"}
+{"ts": "2026-12-11T20:27:18.808Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "sh-04-water-level", "state": "released", "reason": "released by Guardian", "correlation_id": "gbr-1797020475-002556"}
+{"ts": "2026-12-11T20:27:45.418Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2813, "rejected": 0, "msgs_per_s": 93.7, "avg_ms": 0.124, "replay_cache": 6233}

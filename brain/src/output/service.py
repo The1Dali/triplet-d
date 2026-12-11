@@ -396,8 +396,12 @@ class OutputService:
                 self.log.warning("dispatch_zone_replaced", target_id=a.target_id, asked=params.get("zone_id"),
                                  incident_zone=inc.zone_id, decision_id=d.id)
             params["zone_id"] = inc.zone_id
+        readings = [s for s in sources if s.kind == "reading" and s.trust > 0]
+        trusted = [s.source_id for s in readings if s.verdict == "trusted"]
+        trust_sensors = trusted + [s.source_id for s in readings if s.source_id not in trusted]
         cmd = BrainCommand(id=self.cmd_ids.next(), timestamp=self._iso(), correlation_id=d.correlation_id,
-                           target_id=a.target_id, action=a.action, parameters=params)
+                           target_id=a.target_id, action=a.action, parameters=params,
+                           incident_id=d.incident_id, trust_sensors=trust_sensors[:5])
         spec = self.topics["external_out"]["cmd"]
         topic = spec["topic"].replace("{target_id}", a.target_id)
         payload = self._seal(cmd.model_dump(exclude_none=True))

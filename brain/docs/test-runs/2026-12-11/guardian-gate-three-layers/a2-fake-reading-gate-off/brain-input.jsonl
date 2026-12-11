@@ -1,0 +1,8 @@
+{"ts": "2026-12-11T20:19:15.100Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-11T20:19:15.102Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": "readings again"}
+{"ts": "2026-12-11T20:19:15.109Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tb1797020076-000025", "summary": "city description: 6 zones, 93 sensors, 14 actuators, 6 units"}
+{"ts": "2026-12-11T20:19:20.012Z", "level": "WARNING", "module": "input", "event": "guardian_alert", "alert_id": "alert-ba0787a81c", "type": "attack_during_incident", "zone_id": "industrial", "threat_level": "elevated", "devices": [], "correlation_id": "gbr-1797020075-001995"}
+{"ts": "2026-12-11T20:19:20.060Z", "level": "WARNING", "module": "input", "event": "guardian_alert", "alert_id": "alert-9b332ee96d", "type": "spoofing", "zone_id": "industrial", "threat_level": "elevated", "devices": ["wat-01-water-level"], "correlation_id": "gbr-1797020075-001996"}
+{"ts": "2026-12-11T20:19:21.305Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "wat-01-water-level", "state": "quarantined", "reason": "isolation: spoofing", "correlation_id": "gbr-1797020075-002008"}
+{"ts": "2026-12-11T20:19:35.338Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2950, "rejected": 0, "msgs_per_s": 98.3, "avg_ms": 0.113, "replay_cache": 2198}
+{"ts": "2026-12-11T20:20:05.345Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2869, "rejected": 0, "msgs_per_s": 95.6, "avg_ms": 0.113, "replay_cache": 4998}

@@ -1,0 +1,6 @@
+{"ts": "2026-12-11T20:18:07.826Z", "level": "INFO", "module": "brain-llm", "event": "llm_proposal", "incident_id": "inc-0001", "proposal_id": "llm-000004", "dropped": [], "latency_s": 4.87}
+{"ts": "2026-12-11T20:18:14.226Z", "level": "INFO", "module": "brain-llm", "event": "llm_answer_dropped", "incident_id": "inc-0002", "reason": "newer update or closed"}
+{"ts": "2026-12-11T20:18:14.281Z", "level": "WARNING", "module": "brain-llm", "event": "llm_timeout", "incident_id": "inc-0003", "reason": "no answer within 8 s"}
+{"ts": "2026-12-11T20:18:19.081Z", "level": "INFO", "module": "brain-llm", "event": "llm_proposal", "incident_id": "inc-0002", "proposal_id": "llm-000007", "dropped": [], "latency_s": 4.793}
+{"ts": "2026-12-11T20:18:19.259Z", "level": "WARNING", "module": "brain-llm", "event": "llm_timeout", "incident_id": "inc-0004", "reason": "no answer within 8 s"}
+{"ts": "2026-12-11T20:18:19.905Z", "level": "WARNING", "module": "brain-llm", "event": "llm_health_check_failed", "reason": "ollama unreachable ([Errno 101] Network is unreachable)", "in_a_row": 1, "of": 2}

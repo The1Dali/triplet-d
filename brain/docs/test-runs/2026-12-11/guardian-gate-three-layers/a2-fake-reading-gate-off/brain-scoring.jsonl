@@ -1,0 +1,2 @@
+{"ts": "2026-12-11T20:19:15.114Z", "level": "INFO", "module": "brain-scoring", "event": "meta_loaded", "zones": 6, "units": 6}
+{"ts": "2026-12-11T20:19:15.116Z", "level": "INFO", "module": "brain-scoring", "event": "unit_free", "unit_id": "unit-police-01"}

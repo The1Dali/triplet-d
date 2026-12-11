@@ -48,6 +48,26 @@
       "default": {},
       "title": "Parameters",
       "type": "object"
+    },
+    "incident_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Incident Id"
+    },
+    "trust_sensors": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Trust Sensors",
+      "type": "array"
     }
   },
   "required": [

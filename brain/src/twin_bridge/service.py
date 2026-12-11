@@ -22,6 +22,7 @@ from src.common.envelope import EnvelopeError, parse_envelope, seal, seal_multi,
 from src.common.ids import IdGenerator
 from src.common.log import EventLogger, iso_utc
 
+from .gate import GuardianGate, Post
 from .mapping import CityMap, CommandError, TwinRequest
 from .tokens import stand_in_token
 
@@ -81,6 +82,13 @@ class BridgeService:
         if self.timestamps not in ("keep_age", "twin", "relay"):
             raise ValueError(f"timestamps must be keep_age, twin or relay, got {self.timestamps!r}")
         self._offset_s = 0.0                                    # wall clock - Twin clock, per batch (keep_age)
+        # Guardian gate (gate.py): ask the real Guardian before each command. Off by default; the bridge's runner
+        # gives `guardian_post` (HTTP) when it is on.
+        gcfg = self.cfg.get("guardian_gate") or {}
+        self.gate: GuardianGate | None = None
+        if _flag(gcfg.get("enabled"), False):
+            self.gate = GuardianGate(gcfg, config.load("guardian-bridge"))
+        self.guardian_post: Post | None = None
 
     # --- sealing and topics ---------------------------------------------------------------
 
@@ -285,8 +293,10 @@ class BridgeService:
             return cmd, request
 
     async def execute(self, call: TwinCall, cmd: dict[str, Any], req: TwinRequest) -> None:
-        """preview (if the Twin requires it) -> stand-in token -> actuate, then ack. Never raises."""
+        """[Guardian gate] -> preview (if the Twin requires it) -> stand-in token -> actuate, then ack. Never raises."""
         args = {"action": req.action, "targets": req.targets, "params": req.params}
+        if self.gate is not None and not await self._gate(cmd):
+            return
         try:
             if req.preview_required:
                 preview = await call("preview_action", args)
@@ -312,6 +322,34 @@ class BridgeService:
             self.ack(cmd, "done", twin_action_id=result.get("action_id"), replayed=result.get("replayed", False))
         else:
             self.ack(cmd, "rejected", reason=result.get("code") or "rejected", detail=result.get("message"))
+
+    async def _gate(self, cmd: dict[str, Any]) -> bool:
+        """Ask the Guardian. True: go on and carry the command out here. False: it is acked already."""
+        if self.guardian_post is None or self.map is None:
+            self.log.error("guardian_gate_unavailable", correlation_id=cmd["id"], target_id=cmd.get("target_id"))
+            self.ack(cmd, "rejected", reason="guardian_gate: no Guardian connection")
+            return False
+        try:
+            answer = await self.gate.ask(self.guardian_post, self.map, cmd)
+        except Exception as e:                            # never lose a command silently
+            self.log.error("guardian_gate_failed", correlation_id=cmd["id"], error=repr(e))
+            self.ack(cmd, "rejected", reason=f"guardian_gate: {type(e).__name__}")
+            return False
+        self.log.info("guardian_decision", correlation_id=cmd["id"], target_id=cmd.get("target_id"),
+                      action=cmd.get("action"), decision=answer.decision, reasons=answer.reasons,
+                      trust_ref=answer.trust_ref, zone_id=(answer.call or {}).get("zone_id"))
+        if answer.decision == "approved":
+            return True
+        if answer.decision == "forwarded":
+            reply = answer.twin_reply or {}
+            if reply.get("status") in ("ok", "committed"):
+                self.ack(cmd, "done", via="guardian", warnings=",".join(answer.reasons) or None)
+            else:
+                self.ack(cmd, "rejected", reason="guardian forwarded, Twin: " + str(reply.get("status") or "no reply"))
+            return False
+        self.stats["guardian_blocked"] = self.stats.get("guardian_blocked", 0) + 1
+        self.ack(cmd, "rejected", reason="guardian_blocked: " + ", ".join(answer.reasons))
+        return False
 
     def ack(self, cmd: dict[str, Any], result: str, reason: str | None = None, **extra: Any) -> None:
         """twin/actuator/{id} or twin/unit/{id}, with correlation_id = the command id."""

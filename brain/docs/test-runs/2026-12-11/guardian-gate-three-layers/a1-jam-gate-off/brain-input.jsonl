@@ -1,0 +1,9 @@
+{"ts": "2026-12-11T20:17:35.305Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2811, "rejected": 0, "msgs_per_s": 93.7, "avg_ms": 0.264, "replay_cache": 5715}
+{"ts": "2026-12-11T20:17:39.381Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-11T20:17:39.384Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": "readings again"}
+{"ts": "2026-12-11T20:17:39.388Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tb1797020076-000012", "summary": "city description: 6 zones, 93 sensors, 14 actuators, 6 units"}
+{"ts": "2026-12-11T20:18:05.318Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2820, "rejected": 0, "msgs_per_s": 94.0, "avg_ms": 0.242, "replay_cache": 2764}
+{"ts": "2026-12-11T20:18:35.325Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2815, "rejected": 0, "msgs_per_s": 93.8, "avg_ms": 0.132, "replay_cache": 5372}
+{"ts": "2026-12-11T20:18:47.219Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "guardian", "status": "degraded", "reason": "guardian/status degraded"}
+{"ts": "2026-12-11T20:18:52.233Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "guardian", "status": "online", "reason": null}
+{"ts": "2026-12-11T20:19:05.331Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2906, "rejected": 0, "msgs_per_s": 96.8, "avg_ms": 0.112, "replay_cache": 5578}
