@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Triplet D: A Simulated City, Its Brain and Its Guardian</title>
+<style>
+/*CSS*/
+@page {
+  size: 595.92pt 842.88pt;
+  margin: 40.5pt 36.8pt 45.5pt 37.5pt;
+  background: #000;
+  @bottom-right { content: "Triplet D · " counter(page) "/" counter(pages); font: 5.25pt "Inter"; color: #343434;
+                  vertical-align: top; padding-top: 25pt; letter-spacing: 0.04em; }
+}
+.title { font-size: 19pt; white-space: nowrap; font-weight: 700; color: #fff; text-align: center; margin: 4pt 0 5pt; line-height: 1.15; }
+.sub { font-size: 7.9pt; color: #9a9a9a; text-align: center; margin: 0 0 11pt; }
+.teams { display: flex; justify-content: space-around; text-align: center; margin: 0 0 11pt; line-height: 1.35; }
+.teams b { display: block; }
+.abstract { font-size: 7.89pt; line-height: 1.405; margin: 0 16.8pt 0; text-align: justify; }
+.rule { border-top: 0.5pt solid #333; margin: 4pt 0 14pt; }
+h1 { font-variant-caps: normal; text-transform: uppercase; font-size: 9.6pt; letter-spacing: 0.1em; }
+h1.part { break-before: page; }
+.cap { font-variant-caps: normal; text-transform: uppercase; font-size: 5.9pt; }
+h1.first { break-before: auto; margin-top: 0; }
+.fig { position: relative; margin: 0 0 4pt; }
+.mark { color: #000; font-size: 4pt; }
+.figcap { font-size: 6.9pt; color: #d0d0d0; text-align: center; margin: 0 0 12pt; }
+.figcap.l { font-size: 6.6pt; }
+img.fig2 { width: 100%; display: block; margin: 2pt 0 3pt; }
+td code, th code { font-size: 6.61pt; }
+.nowrap { white-space: nowrap; }
+</style></head><body>
+
+<div class="title">Triplet D: A Simulated City, Its Brain and Its Guardian</div>
+<div class="sub">TSYP14 City Brain Convergence · Phase 2 report · December 2026</div>
+<div class="teams"><div><b>Trinity</b>Twin layer</div><div><b>The Architects</b>City Brain layer</div><div><b>Black Box</b>Guardian layer</div></div>
+<p class="abstract"><b><i>Abstract—</i></b> Triplet D connects a simulated city (the Twin, 38 nodes), a Brain that
+detects incidents and plans a response, and a Guardian that judges whether readings can be trusted and can order a
+sensor cut off. We start all three from one compose file and keep every run as a log. In the run we trace end to end,
+a forged water level is rejected by the Guardian, the sensor is cut off on the Twin, and the Brain quarantines it and
+takes no action. In a real traffic jam the Brain, with the real language model, asks the Guardian before each
+command: the Guardian approves all five (three traffic signals and two police units) and the Twin carries them out.
+A command backed by the forged sensor, sent by hand in the Brain's name, is blocked. We keep stand-in results apart from real ones.
+<b><i>Index Terms—</i></b>digital twin, trust verification, smart city, integration testing, containment.</p>
+<div class="rule"></div>
+
+<h1 class="first">Part 0 · Triplet Overview and Integration</h1>
+<div class="fig" style="height:240pt"><span class="mark">FIGMARK1</span></div>
+<div class="figcap">Fig. 1. The three layers and the links between them. The relay and the Brain link are Twin-side helpers.</div>
+
+<div class="cols">
+<h2>A. Overview</h2>
+<p>Triplet D has three layers that run as separate programs. The <b>Twin</b> (team Trinity) is a simulated city of 38
+nodes with sensors and actuators. The <b>City Brain</b> (The Architects) reads the city's data, detects incidents and
+plans a response. The <b>Guardian</b> (Black Box) judges whether readings can be trusted and can order a suspect sensor
+cut off. Fig. 1 shows the links; every one of them has run between the real layers and left a saved log, the Brain's
+request for permission included (section E).</p>
+<p>We start all three from one compose file (Docker's way of launching several programs together), then trigger a
+scenario with one script and read the logs it leaves in <code>logs/</code>.</p>
+
+<h2>B. How the layers communicate</h2>
+<div class="cap">Table I · Links between the layers</div>
+<table>
+<tr><th>Link</th><th>Transport</th><th>Authentication</th></tr>
+<tr><td>Brain bridge to Twin</td><td>MCP over HTTP, port 8000: readings, preview, actuate</td><td>One key per caller; <code>actuate</code> also needs a permission token</td></tr>
+<tr><td>Twin's Brain link to Brain</td><td>MQTT over TLS, port 8883</td><td>Broker account, plus a keyed checksum on every message</td></tr>
+<tr><td>Twin's relay to Guardian</td><td><code>POST /v1/readings</code></td><td>Signed envelope</td></tr>
+<tr><td>Guardian to Brain</td><td><code>WebSocket /v1/ws/verdicts</code>, <code>POST /v1/verdicts/request</code></td><td>API key</td></tr>
+<tr><td>Brain to Guardian</td><td><code>POST /v1/actuator-calls</code></td><td>API key</td></tr>
+<tr><td>Guardian to Twin</td><td><code>POST /tools/{action}</code> on the relay, port 8101; the relay then calls the Twin's tools</td><td>Header <code>X-API-Key</code></td></tr>
+</table>
+<p>MCP: a standard way for programs to list and call each other's tools. MQTT: a message bus where programs publish to
+a topic on a broker and others subscribe. A keyed checksum (HMAC) lets the receiver detect a changed message. A
+WebSocket is an open two-way connection.</p>
+<p>The Twin also pushes its readings as a live feed. Each layer writes its own log, one JSON object per line, and the
+Twin's merge step joins them into one file per run.</p>
+
+<h2>C. One scenario traced end to end</h2>
+<p>We trace one chain step by step through all three real layers: the forged water level. One water sensor,
+<code>WAT-01</code>, is forced to report 180 cm while the true level stays normal.</p>
+<div class="cap">Table II · The forged water level, step by step</div>
+<table>
+<tr><th>#</th><th>What happens</th><th>Where to see it</th></tr>
+<tr><td>1</td><td>A script starts the scenario on the Twin. <code>WAT-01</code> reports 180 cm.</td><td>Twin run log</td></tr>
+<tr><td>2</td><td>The relay forwards the readings, signed, to the Guardian.</td><td>Guardian audit log</td></tr>
+<tr><td>3</td><td>The Guardian judges the sensor untrusted and orders it cut off.</td><td>Guardian audit log</td></tr>
+<tr><td>4</td><td>The relay passes the order on and the Twin applies it.</td><td>Twin run log</td></tr>
+<tr><td>5</td><td>The Brain receives the verdict, holds its flood candidate on <code>WAT-01</code>, rejects the evidence and marks the sensor quarantined.</td><td>Brain log</td></tr>
+<tr><td>6</td><td>The Brain sends no command. No incident, decision or action is recorded.</td><td>Brain log</td></tr>
+</table>
+<p>Evidence: Test Book rows <code>compose-fake-reading</code> and <code>compose-fake-reading-replay-fix</code>, with
+the files <code>logs/compose-fake-reading-*</code>. The Guardian cut the sensor first, so the Brain correctly had
+nothing to act on.</p>
+
+<h2>D. Shared decisions</h2>
+<div class="cap">Table III · What the layers agreed</div>
+<table>
+<tr><th>Topic</th><th>Agreement</th></tr>
+<tr><td>Sensor names</td><td>One water sensor is <code>WAT-01.water_level</code> in the Twin, <code>wl-wat-01</code> at the Guardian and <code>wat-01-water-level</code> in the Brain. The relay and the Brain's bridge translate.</td></tr>
+<tr><td>The Brain's message bus</td><td>The Twin's link sends readings and its status. The Brain's bridge sends the city description, commands, acknowledgements and emergency calls.</td></tr>
+<tr><td>Caller identity</td><td>On the Twin, one key per caller, each limited to its own tools.</td></tr>
+<tr><td>Actuator names</td><td>The Twin's names. The Brain sends its own ids (<code>trf-06-signal</code>, <code>priority</code>); the Guardian's adapter and the Brain's bridge translate them to the Twin's (<code>set_signal_plan</code> on <code>TRF-06</code>).</td></tr>
+<tr><td>Permission tokens</td><td>The signed format is the Twin team's own design, not part of the challenge brief. The Brain's bridge sends an unsigned stand-in token, so our joint runs use the Twin's unsigned mode.</td></tr>
+<tr><td>Logs</td><td>JSON Lines, one part file per layer, merged per run. The Brain writes to <code>brain/run-logs</code>.</td></tr>
+</table>
+
+<h2>E. The Brain asks before it acts</h2>
+<p>The Brain's Twin bridge calls the Guardian (<code>POST /v1/actuator-calls</code>) before every command (pull
+requests 45 for the Guardian, 46, 49 and 50 for the Brain). It sends the Brain's own names, which the Guardian's
+adapter translates to the Twin's, and the id of a fresh verdict on the sensor that checks the target. The Guardian
+answers approved or blocked, and the Brain's bridge sends only approved commands; a Guardian that does not answer
+blocks them too. The Twin runs unsigned, so it does not check the Guardian's approval itself. The check is on by
+default whenever the Brain runs with the real Guardian, as in the root compose file
+(<code>TWIN_BRIDGE_GUARDIAN_GATE=false</code> turns it off), and the runs below had it on.</p>
+<p>In the real jam the Twin slows the traffic at SH-05 and four linked nodes. The Brain opened four incidents, the
+real language model decided each one, and every command passed through the Guardian:</p>
+<div class="cap">Table IV · The real jam with the real language model</div>
+<table>
+<tr><th>Command</th><th>Model</th><th>Guardian</th><th>Twin, effect</th></tr>
+<tr><td><code>trf-06-signal</code> priority</td><td>4.5 s</td><td>approved</td><td>carried out, 24.4 → 27.4 km/h</td></tr>
+<tr><td><code>sh-05-signal</code> priority</td><td>4.8 s</td><td>approved</td><td>carried out, 7.3 → 10.4 km/h</td></tr>
+<tr><td><code>unit-police-01</code> to centre</td><td>same decision</td><td>approved</td><td>carried out</td></tr>
+<tr><td><code>unit-police-02</code> to north-hills</td><td>2.9 s</td><td>approved</td><td>carried out</td></tr>
+<tr><td><code>trf-05-signal</code> priority</td><td>2.6 s</td><td>approved</td><td>carried out, 35.4 → 38.7 km/h</td></tr>
+</table>
+<p>In the same run the forged water level was cut and the Brain did nothing. The call the Brain would have made had it
+believed that flood (a fire truck, backed by the forged sensor's verdict) was sent to the Guardian by hand, in the
+Brain's name: it was blocked (<code>trust_ref_not_trusted</code>, <code>sensor_isolated</code>) and nothing reached the Twin. The model is
+<code>qwen2.5-coder:7b</code> on a Colab GPU (12 of 12 test answers correct, median 3.8 s).</p>
+<p style="text-align:left">Logs: <code>brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/</code></p>
+</div>
+
+<h1 class="part">Part 1 · The City (Twin)</h1>
+<div class="cols">
+<h2>A. Role and goals</h2>
+<p>The Twin is the simulated city. It produces the sensor readings that the Brain and the Guardian work on, and it is
+the only layer in which an actuator command changes state. It does not choose which action to take and it does not
+judge whether a reading can be trusted. Those jobs belong to the other two layers.</p>
+<p>The design follows four goals:</p>
+<ul>
+<li>Give readings realistic flaws (a bias per device, plus noise), so the other layers do not get perfect data.</li>
+<li>Produce faults on demand and repeat them exactly: a real traffic jam, or a sensor that reports false values.</li>
+<li>Refuse any action that does not come with a valid signed permission, when that gate is switched on (see Security).</li>
+<li>Leave evidence anyone can check: one command starts a scenario, a log file in the repository records it, and a
+dashboard shows the chain from reading to action.</li>
+</ul>
+<p>Beside the Twin itself we built two helpers: a relay that carries readings to the Guardian and the Guardian's cut
+orders back, and the dashboard.</p>
+
+<h2>B. Architecture</h2>
+<h3>1) City plan and zones</h3>
+<p>The city is made up and generated from a seed (42 in every run), so every machine builds the same one. It has 38
+nodes: Traffic 11, Water 9, Power 9, Air Quality 8 and Emergency 7. Six nodes sit in two domains at once (a pumping
+station needs power, for example), which is why those counts add up to 44. The nodes are spread over 6 zones and joined
+by 10 roads and 67 links. A link joins two neighbouring nodes, so a layer can ask what lies next to a node. Each node
+has a fixed GPS position; the streets and coordinates are invented and stand for no real place.</p>
+<img class="fig2" src="figures/fig2-city-map.png" alt="Dashboard city map">
+<div class="figcap">Fig. 2. Dashboard city map. Each hexagon is a node, coloured by domain. Lines are roads and links.</div>
+
+<h3>2) Sensors and actuators</h3>
+<div class="cap">Table V · Sensors and actuators per domain</div>
+<table>
+<tr><th>Domain</th><th>Sensors</th><th>Actuator</th><th>Risk</th><th>Preview first</th></tr>
+<tr><td>Traffic</td><td>vehicle_count, avg_speed, congestion_index</td><td>set_signal_plan</td><td>R1</td><td>no</td></tr>
+<tr><td>Water</td><td>water_level (cm), flow_rate (L/s)</td><td>set_valve_position 0 to 100 %</td><td>R3</td><td>yes</td></tr>
+<tr><td>Power</td><td>load_kw, voltage_v</td><td>set_grid_switch</td><td>none</td><td>yes</td></tr>
+<tr><td>Air Quality</td><td>pm25, co_ppm, temperature_c</td><td>none</td><td>n/a</td><td>n/a</td></tr>
+<tr><td>Emergency</td><td>emergency_calls, units_free</td><td>dispatch</td><td>R2</td><td>no</td></tr>
+</table>
+<p>The Twin produces 120 readings per tick. A preview (dry run) reports what a command would change without changing
+it. Two limits cap one request: an action may touch at most 30 % of a domain's nodes (minimum 2), and cutting sensors
+off is capped at 50 % (Traffic 5, Water 4, Air Quality 4, Emergency 3). Power is the one exception and may cut all 9,
+because cutting a sensor only removes its data and never opens a switch.</p>
+
+<h3>3) Simulation model</h3>
+<p>A reported value is the true value plus the device's own bias plus random noise. The true value follows slow waves of
+5 to 20 simulated minutes around a base level. Only the reported value leaves the Twin; the true value goes to a private
+file that is never merged or shared, and a test checks that no tool, feed or log line exposes it. A value depends only
+on the seed, the device and the tick number, so two runs with the same scenarios give identical data. One tick is one
+simulated second at real speed.</p>
+
+<h3>4) How scenarios are played</h3>
+<p>Scenarios start through one tool, <code>run_scenario</code>, which only the scenario key can see. For every other
+caller it fails exactly like a tool that does not exist. A fault always starts at least one tick in the future, so
+readings already sent never change.</p>
+<div class="cap">Table VI · Scenarios the Twin can play</div>
+<table>
+<tr><th>Scenario</th><th>Effect</th></tr>
+<tr><td>fake_reading</td><td>A sensor reports a chosen false value while the true one stays normal (default: 180 cm at WAT-01).</td></tr>
+<tr><td>stuck_sensor</td><td>A sensor repeats its last value.</td></tr>
+<tr><td>replay_exact</td><td>An earlier reading is sent again with its original id and time.</td></tr>
+<tr><td>real_jam</td><td>The true values at one node (default SH-05) move to a congestion index of 90, 120 vehicles/min and 8 km/h over 10 ticks, hold 40, fade over 10. Four linked nodes follow at 35 %.</td></tr>
+<tr><td>list, stop, reset</td><td>List active scenarios, end one, or start a clean run with a new run id and tick 0.</td></tr>
+</table>
+<p>Each scenario has a script in <code>scenarios/</code> that checks the Twin is up, resets the run, triggers the
+scenario and saves the merged log under <code>logs/</code>. The real jam is the only scenario that changes true values;
+it ramps up over 10 ticks because a sudden step would look artificial to a rate-of-change check.</p>
+
+<h3>5) Components</h3>
+<ul>
+<li><b>Simulation:</b> city generator, sensor model, clock, scenario book. It knows nothing about the partners.</li>
+<li><b>Action gate:</b> checks every actuate call and is the only code that changes actuator state.</li>
+<li><b>Containment:</b> the list of cut and held devices. Only the Guardian's key can change it.</li>
+<li><b>Interface:</b> MCP server at <code>/mcp</code>, live feed at <code>/events</code> (Server-Sent Events: an open
+HTTP connection the server pushes events down), and <code>/health</code>.</li>
+<li><b>Run log:</b> one JSON object per line.</li>
+<li><b>Relay:</b> forwards signed readings to the Guardian and passes its cut orders to the Twin through a command door
+that has its own key and stays closed without one.</li>
+<li><b>Dashboard:</b> a separate process that reads logs and the live feed and never calls a tool. Four lanes
+(readings, verdicts, decisions, actions) with arrows from cause to effect, plus a map of the 38 nodes.</li>
+</ul>
+
+<h2>C. Tech stack and why</h2>
+<div class="cap">Table VII · Main building blocks</div>
+<table>
+<tr><th>Part</th><th>Choice</th><th>Why</th></tr>
+<tr><td>Language</td><td>Python 3.12</td><td>Shared by all three layers; quick to build and test</td></tr>
+<tr><td>Tool protocol</td><td>MCP 2.3.0 over HTTP</td><td>Tools describe themselves; one protocol for all layers</td></tr>
+<tr><td>Web server</td><td>FastAPI 0.142.2, Uvicorn 0.54.0, sse-starlette 3.5.0</td><td>Tools, live feed and health check in one app</td></tr>
+<tr><td>Validation</td><td>Pydantic 2.13.5</td><td>Bad input gets a clear error code</td></tr>
+<tr><td>Settings</td><td>PyYAML, pydantic-settings 2.15.0</td><td>Addresses and keys are settings, not code</td></tr>
+<tr><td>Signatures</td><td>cryptography 50.0.2 (Ed25519)</td><td>Checks the Guardian's signed tokens</td></tr>
+<tr><td>Dashboard</td><td>NiceGUI 3.18.0</td><td>Pure Python, works offline</td></tr>
+<tr><td>Brain link</td><td>MQTT over TLS, one extra package</td><td>Optional; nothing in the Twin needs it</td></tr>
+<tr><td>Tests</td><td>pytest 9.1.1, pytest-asyncio 1.4.0</td><td>924 pass, 18 skipped (they need a PostgreSQL or Redis server)</td></tr>
+</table>
+<p>Everything is pinned, so a fresh clone installs the tested versions. Two storage options are extras and off by
+default: a history database (TimescaleDB on PostgreSQL) and Redis for used tokens and repeated requests.</p>
+
+<h2>D. Interfaces in/out</h2>
+<p>The Twin sends readings (live feed and <code>get_readings</code>), the city map (<code>list_nodes</code>,
+<code>get_city_graph</code>, <code>get_nearest_nodes</code>), the clock, the action list with its limits, the
+containment state and its own run log. It receives tool calls: the Brain sends <code>actuate</code> and
+<code>preview_action</code>; the Guardian sends the cut, hold, release and rollback calls; only the scenario key sends
+<code>run_scenario</code>. A call without a key gets <code>UNAUTHENTICATED</code>; a call from the wrong layer gets
+<code>FORBIDDEN</code>. The Interface Card (<code>twin/INTERFACE.md</code>) gives one example of each message and shows
+how to point the Twin at another partner.</p>
+<p>Toward the Guardian, readings travel through the relay, signed. Only camera, water level and flow readings reach it.
+The Guardian's cut and release orders come back to the relay's command door (port 8101, its own key).</p>
+<p>The optional Brain link publishes to the Brain's MQTT broker over TLS, with a broker account and a keyed checksum on
+every message. It sends water level, average speed, vehicle count, load, PM2.5, CO and temperature, with provisional
+limits that are ours. It does not send congestion index, flow rate, voltage, calls or units free, and no valves, so the
+Brain cannot act on the Twin through this link. The Brain's own bridge reads and commands through the Twin's tools.</p>
+
+<h2>E. Security measures</h2>
+<ul>
+<li><b>One key per caller</b>, each limited to its own tools. The relay may read, preview, actuate and use three
+sensor-cutting tools. The Twin refuses to start if a key is missing, too short or repeated.</li>
+<li><b>A gate in front of every action</b>, run in a fixed order: well-formed request, idempotency key (a repeat with the
+same key returns the first answer), token, preview where required, cap.</li>
+<li><b>Signed permission token</b> (Ed25519, at most 60 s, single use), switched on in configuration. Our three-layer
+runs use the unsigned mode agreed with the Brain team. The token is our own design, not something the challenge brief
+asks for.</li>
+<li><b>Caps</b> on how many sensors can be cut, and a preview for risky actions.</li>
+<li><b>Command door</b> on the relay: needs its own key, closed without one.</li>
+<li><b>Signed readings</b> to the Guardian; TLS, a password and a seal on every message on the Brain link.</li>
+<li><b>True values stay inside the Twin</b>; log text is escaped before the dashboard shows it (tested with script and
+image payloads).</li>
+<li><b>No keys in the repository</b>; the three-layer setup binds its ports to the local machine only.</li>
+</ul>
+
+<h2>F. Known limitations</h2>
+<ul>
+<li><b>Unsigned tokens in joint runs.</b> The Brain's bridge sends an unsigned stand-in token, so the Twin cannot
+check that the Guardian approved a command.</li>
+<li><b>The relay forwards a subset.</b> Only camera, water level and flow readings reach the Guardian.</li>
+<li><b>Start-up takes several setup steps</b> and has only run on Linux.</li>
+</ul>
+</div>
+
+<h1 class="part">Part 2 · The City Brain</h1>
+<div class="cols">
+<h2>A. Role and goals</h2>
+<p>The Brain is the deciding layer. It reads what the Twin reports, works out whether a real incident is under way,
+chooses a response, and sends it to the Twin's actuators (valves, signals, power switches, emergency units). It does not
+judge alone whether a reading is true: it waits for the Guardian's verdict on it, and it asks the Guardian before each
+command.</p>
+<ul>
+<li>Open incidents (flood, fire, accident, traffic jam, power problem) from readings and emergency calls, and not on one
+unusual sensor below its alert level.</li>
+<li>Let a local language model propose actions, but always keep a rule-based proposal ready, so a slow or offline model
+never stops the city.</li>
+<li>Pass every action through safety rules, then through the Guardian, before a command leaves.</li>
+<li>Never act on evidence the Guardian has rejected; with the real Guardian, act only on readings it has trusted
+recently (safety rule 8).</li>
+<li>Leave one log file per run and a live timeline screen.</li>
+</ul>
+
+<h2>B. Architecture</h2>
+<p>The Brain is a set of small programs that talk over one message bus. The bus is MQTT: programs publish messages
+under named topics, and others subscribe to the topics they care about. Every outside message goes through the input
+module first. What passes is republished on internal topics that the other modules read.</p>
+<div class="cap">Table VIII · The Brain's modules</div>
+<table>
+<tr><th>Module</th><th>What it does</th></tr>
+<tr><td>Input</td><td>The front door: seven checks on every Twin and Guardian message (see Security)</td></tr>
+<tr><td>Detection</td><td>Turns readings and calls into incidents (opened, updated, closed), never one message per reading</td></tr>
+<tr><td>Case memory</td><td>Tells a real fire from cooking by comparing the last minute of smoke and CO readings with 4,998 lab cases</td></tr>
+<tr><td>Language model</td><td>A local model proposes up to 3 actions per incident; it has 8 s from the moment the incident is received</td></tr>
+<tr><td>Scoring and rules</td><td>A rule proposal always exists; the scoring step compares it with the model's and takes a decision</td></tr>
+<tr><td>Output</td><td>Applies the safety rules, signs the command, follows it until the Twin answers and the city reacts</td></tr>
+<tr><td>Twin bridge</td><td>Asks the Guardian before each command, then carries out the approved ones on the Twin</td></tr>
+<tr><td>Timeline</td><td>The live screen and the run logs; it draws the city from the Twin's own description</td></tr>
+</table>
+<h3>1) From reading to command</h3>
+<p><b>Detection.</b> Each sensor keeps a running average and spread. A running average that forgets old values slowly is
+called an EWMA; here the weight of a new value is 0.05 once 20 readings are in. A reading is bad when it is at the
+sensor's alert level, or more than 3 standard deviations away in the bad direction. Three bad readings in a row make
+the sensor abnormal. For each zone and incident type, every source (a sensor, or all recent calls of one category)
+gives a probability: weight × strength × trust, capped. The incident's confidence is 1 minus the product of (1 minus
+each probability). An incident opens at confidence 0.5 on two checks in a row and closes after two checks under 0.25.
+All emergency calls of one category count as one source, capped at 0.55, so ten fake calls open at most one low,
+unverified incident.</p>
+<p><b>Guardian trust.</b> The verdict multiplies a source's weight: trusted counts at its score (or 1.0), suspicious at
+its score (or 0.3), rejected at 0 (the evidence is ignored). With no verdict, or with the Guardian offline, the source
+counts at 0.6 and the incident is marked unverified. With the real Guardian, two more settings apply. The Brain waits
+up to 8 s before opening an incident on traffic or water sensors, so a reading the Guardian rejects never opens one. A
+suspicious reading counts fully when another node of the same zone agrees and no node is rejected (jams and floods
+only), because a real local jam usually loses the Guardian's neighbourhood vote.</p>
+<p><b>Decision.</b> The language model only proposes. The rules always make a proposal of their own. The scoring step
+rates both on one scale (effectiveness for this incident type, minus distance and unit cost, minus a risk penalty that
+grows as Guardian trust falls) and keeps the better one. If the model is late (8 s), offline or answers badly, the rule
+proposal is used. For a high traffic jam in a zone with no usable signal, the rules send one police unit instead (in the
+real Twin, north_hills has no signal). A critical incident is decided by the rules at once; a better model answer can
+replace that decision. The Brain decides again when a command is refused or the incident grows worse.</p>
+<p><b>Guardian approval.</b> Before each command the Twin bridge asks the Guardian
+(<code>POST /v1/actuator-calls</code>) with the Brain's own names and, as <code>trust_ref</code>, a fresh verdict on the
+sensor that checks the target (<code>cam-trf-06</code> for <code>trf-06-signal</code>). Approved: the bridge carries it
+out on the Twin. Blocked or no answer: the bridge sends nothing.</p>
+
+<h3>2) Tests</h3>
+<p>812 automated tests pass, 1 skipped (<code>python -m pytest</code> in <code>brain/</code>, on <code>main</code>).
+15 one-command scenarios run the Brain with mocks of the other layers (floods, fire with an ambulance, fake calls,
+prompt injection, model offline, Twin offline, quarantined valve): 15 of 15 pass, 102 of 102 checks, each with its log.
+They prove the Brain's own logic; the joint runs in Part 0 and Part 4 prove it with the partners.</p>
+
+<h2>C. Tech stack and why</h2>
+<ul>
+<li><b>Python 3.11+</b> with typed message models and a JSON Schema for every message body
+(<code>contracts/schemas/</code>), so a partner can check a message without reading code.</li>
+<li><b>MQTT 3.1.1 over TLS</b> (Mosquitto broker in Docker, one account per layer, a topic access list). TLS encrypts
+the link; the access list means a Twin account cannot publish <code>brain/cmd/…</code>.</li>
+<li><b>A local language model through Ollama</b>, a program that runs models on the laptop. No internet is needed once
+the model is pulled. A benchmark script compares candidate models (qwen2.5:3b, llama3.2:3b, qwen2.5-coder:7b) through
+the real service. The chosen model is qwen2.5-coder:7b, with its exact build pinned in <code>config/llm.yaml</code>, so
+a different download is refused. Without a GPU, a scripted mock model runs in its place.</li>
+<li><b>Real data behind the numbers.</b> Case memory uses 4,998 NIST smoke-alarm lab tests (98.7 % correct on held-out
+tests; burnt toast is not taken for a fire). The flood-call window is calibrated on 5,613 New York 311 flood calls from
+Hurricane Ida.</li>
+<li><b>YAML configuration for everything partner-specific.</b> The city (zones, sensors, actuators, units) is learned
+from the Twin's description and is never typed into code.</li>
+</ul>
+
+<h2>D. Interfaces in/out</h2>
+<p>With the real Twin and the real Guardian, the real model (<code>qwen2.5-coder:7b</code> on a Colab GPU) decided the
+jam's four incidents in 2.6 to 4.8 s, within the 8 s budget
+(<code>brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/</code>). With the real Twin and a mock Guardian it
+passed 19 of 19 checks.</p>
+<div class="cap">Table IX · Main topics on the Brain's bus</div>
+<table>
+<tr><th>Way</th><th>Topic</th><th>Content</th></tr>
+<tr><td>In</td><td><code>twin/meta</code></td><td>The city: zones, sensors, actuators, units (kept by the broker)</td></tr>
+<tr><td>In</td><td><code>city/{zone}/sensor/{type}/{id}</code></td><td>One reading</td></tr>
+<tr><td>In</td><td><code>city/{zone}/call</code></td><td>An emergency call (text up to 280 characters)</td></tr>
+<tr><td>In</td><td><code>twin/actuator/{id}</code>, <code>twin/unit/{id}</code></td><td>The Twin's answer to a command, or a unit's status</td></tr>
+<tr><td>In</td><td><code>guardian/verdict/{sensor}</code>, <code>guardian/quarantine/{device}</code>, <code>guardian/alert/{zone}</code></td><td>Trusted, suspicious or rejected; quarantine or release; a threat alert</td></tr>
+<tr><td>Out</td><td><code>brain/cmd/{target}</code></td><td>A command, signed for the Twin and the Guardian</td></tr>
+<tr><td>Out</td><td><code>brain/event</code>, <code>brain/alert</code>, <code>brain/error</code>, <code>brain/status</code></td><td>Timeline events; an alert for the Guardian; every refused message; online or offline</td></tr>
+</table>
+<p>The Brain does not speak the Twin's or the Guardian's own protocol. Two bridges in the Brain's folder translate. The
+<i>Twin bridge</i> turns the Twin's MCP tools (<code>get_readings</code>, <code>preview_action</code>,
+<code>actuate</code>) into bus messages and back, and asks the Guardian before each command. The <i>Guardian bridge</i>
+reads the Guardian's verdict WebSocket and publishes the verdicts on the bus. Neither changes a line of the partners'
+code. To point the Brain at other partners, the broker address, keys, topic names and field names are changed in
+<code>config/broker.yaml</code>, <code>security.yaml</code>, <code>topics.yaml</code> and <code>input.yaml</code>. In
+the Twin's run log each decision names the readings behind it, and each escalation names the decision before it, so the
+Twin's dashboard draws arrows from reading to decision to escalation (pull request 42).</p>
+
+<h2>E. Security measures</h2>
+<ul>
+<li><b>Signed messages.</b> Every body is sealed with an HMAC-SHA256, a code computed from the text and a secret key:
+change one character and it no longer matches. There is one key per pair of layers. The Guardian's verdicts can be
+checked with Ed25519 instead, and TLS client certificates can be switched on, both in configuration.</li>
+<li><b>TLS only</b>, no plaintext listener, and a topic access list per layer.</li>
+<li><b>Seven checks on every incoming message</b>, in order: envelope, signature, freshness (timestamp within 10 s),
+replay (an id seen in the last 60 s, or a sequence number that does not rise), format, known ids, value range. A
+refused message is reported on <code>brain/error</code> with a code, never dropped silently.</li>
+<li><b>Forged verdicts.</b> The Guardian bridge checks each verdict's signature first and drops a forged one.</li>
+<li><b>Guardian approval before acting.</b> With the real Guardian, the bridge sends a command to the Twin only after
+the Guardian's call auditor approves it; a blocked command or a silent Guardian means no action.</li>
+<li><b>The language model cannot invent a target.</b> Its answer format lists only the devices and actions of this
+incident, the answer is validated again, and call text is wrapped as data that the prompt says is never an
+instruction.</li>
+<li><b>Injected call text is tested.</b> A test case sends a call that tells the model to open every valve and shed the
+grid during an accident; for an accident the answer format has no valve or grid, so no such command can leave (case
+B10).</li>
+<li><b>Idempotent commands.</b> A command id is executed once: a retry sends the same bytes, and the Twin answers a
+known id with its first reply. An action with no effect on the city raises an alert.</li>
+</ul>
+<div class="cap">Table X · Safety rules, in order; the first that applies refuses the action</div>
+<table>
+<tr><th>#</th><th>The action is refused when</th></tr>
+<tr><td>1</td><td>The target is quarantined by the Guardian</td></tr>
+<tr><td>2</td><td>All the incident's evidence is rejected</td></tr>
+<tr><td>3</td><td>A risky action (valve open, grid shed, unit dispatch) has fewer than 2 different sources agreeing</td></tr>
+<tr><td>4</td><td>The same action went to the same device less than 60 s ago</td></tr>
+<tr><td>5</td><td>The device does not allow the action, or is unknown</td></tr>
+<tr><td>6</td><td>A risky action while the Guardian is offline, unless 2 different sensor types agree</td></tr>
+<tr><td>7</td><td>The Twin is offline</td></tr>
+<tr><td>8</td><td>With the real Guardian, for traffic and water readings: no reading of the incident has a trusted verdict that arrived after the incident started and is at most 30 s old (the Brain waits up to 12 s for one). A suspicious reading backed by two nodes, none rejected, also passes</td></tr>
+</table>
+<p>Rules 1, 2 and 8 apply the Guardian's own rule (missing, expired or untrusted means "do not act") inside the Brain,
+with the verdicts it already streams; the Guardian then checks the command itself.</p>
+
+<h2>F. Known limitations</h2>
+<ul>
+<li><b>The Guardian check depends on the mode.</b> It is on with the real Guardian (the root compose file) and off
+with the Guardian stand-in and in the base configuration. With it on, a Guardian outage stops every command.</li>
+<li><b>The compose start uses a mock language model.</b> The real model needs an Ollama server; the runs in Part 0,
+section E used one on a Colab GPU.</li>
+<li><b>Names are mapped in two places.</b> The Brain's bridge maps its sensor and actuator names to the Twin's, and the
+Guardian's adapter does the same for actuator calls; a renamed device must be changed in both.</li>
+</ul>
+</div>
+
+<h1 class="part">Part 3 · The Guardian</h1>
+<div class="cols">
+<h2>A. Role and goals</h2>
+<p>The Guardian answers one question for the Brain: is this data telling the truth? It reads every sensor reading from
+the Twin, judges it, and returns a signed verdict: <i>trusted</i>, <i>suspect</i>, <i>untrusted</i> or
+<i>unknown</i>, with a score and the reasons. It also checks the Brain's actuator calls, verifies afterwards that the
+city reacted, spots attack patterns across readings, and contains a problem when it finds one.</p>
+<ul>
+<li>Catch fake, stuck, replayed and out-of-range data, and calls that flood the system.</li>
+<li>Say unknown rather than guess when it cannot judge, and tell the Brain to treat that as not trusted.</li>
+<li>Contain a problem without hurting healthy devices.</li>
+<li>Write every step to a log file and stream it to a timeline screen.</li>
+</ul>
+
+<h2>B. Architecture</h2>
+<p>Partner-specific code lives in one place, the adapters (Twin client, Twin name adapter, Brain API, message schemas).
+Behind them a reading flows through ingest (validate and normalise), the detection layers, the verdict engine, threat
+correlation and containment, and every step is written to the audit log.</p>
+<div class="cap">Table XI · How a reading is judged</div>
+<table>
+<tr><th>Layer</th><th>What it checks</th></tr>
+<tr><td>L1 Authenticity</td><td>Message format, contract version, and the HMAC signature. A hard gate: a failed check means untrusted</td></tr>
+<tr><td>L2 Freshness</td><td>The sequence number must rise, the timestamp must be within 30 s. A hard gate, and the replay check</td></tr>
+<tr><td>L3 Range and meaning</td><td>Absolute range, unit mix-ups, physics (a level above the zone's maximum), the city model (a fire in open sea)</td></tr>
+<tr><td>L4 Dynamics</td><td>Rate of change, a value that never moves (stuck), distance from the sensor's usual level, slow drift</td></tr>
+<tr><td>L5 Corroboration</td><td>Do independent sensors nearby agree? (rain, flow, neighbouring cameras)</td></tr>
+<tr><td>L6 Liveness</td><td>A sensor that goes silent becomes stale, then unknown</td></tr>
+</table>
+<p><b>Scoring.</b> The score starts at 1.0. Each layer takes a penalty once (range 0.5, meaning 0.3, dynamics 0.3,
+liveness 0.3, failed corroboration 0.5) and passed corroboration adds 0.2. Trusted needs 0.8 or more, and 0.9 plus two
+agreeing sources when the zone's threat level is raised. Below 0.4 is untrusted. A verdict is valid for 30 s.</p>
+<p><b>Corroboration</b> means asking other independent sensors whether they see the same thing. A source counts when it
+is not contained, not stale, not untrusted and consistent with itself. For a real jam the Guardian judges the jammed
+camera <i>suspect</i> while its neighbours catch up (pull request 40), so the Brain can act on it once a second node
+agrees.</p>
+<p><b>Containment.</b> The Guardian can isolate a sensor (stop using it), quarantine a device or a caller (forbid its
+use), and roll back to the last known good value. It releases after clean readings, with a growing cooldown. These
+steps use hysteresis: different limits for entering and leaving a state, so a device does not flip back and forth.</p>
+
+<h2>C. Tech stack and why</h2>
+<ul>
+<li><b>Python</b> with typed message models (Pydantic), a REST and WebSocket service on port 8100 with generated OpenAPI
+documentation.</li>
+<li><b>YAML files for everything tunable</b> (<code>sensor_registry</code>, <code>thresholds</code>,
+<code>crosschecks</code>, <code>city_model</code>, <code>policies</code>, <code>attack_patterns</code>,
+<code>twin_names</code>). A bad file stops the service at start and names the file and the field.</li>
+<li><b>State in memory plus SQLite</b>; last known good values are stored there.</li>
+<li><b>Hour-of-day baselines</b> (the usual level of a sensor at each hour), learned online and only from trusted
+readings.</li>
+<li><b>An optional Isolation Forest</b> (a model that flags unusual points), switched off by default; it can only lower
+trust and stays off the critical path.</li>
+<li><b>Transports are configuration:</b> the Twin side can be REST, MCP or MQTT, push or pull. In our runs the Twin
+team's relay uses REST.</li>
+</ul>
+
+<h2>D. Interfaces in/out</h2>
+<div class="cap">Table XII · Main endpoints</div>
+<table>
+<tr><th>Way</th><th>Endpoint</th><th>Content</th></tr>
+<tr><td>Twin in</td><td><code>POST /v1/readings</code></td><td>One signed reading, or a list of up to 1,000</td></tr>
+<tr><td>Brain out</td><td><code>WS /v1/ws/verdicts</code>, <code>POST /v1/verdicts/request</code>, <code>GET /v1/alerts</code></td><td>Signed verdicts and security alerts</td></tr>
+<tr><td>Brain in</td><td><code>POST /v1/actuator-calls</code></td><td>A call naming the verdict it relies on; the answer is approved, forwarded or blocked, with reasons</td></tr>
+<tr><td>Twin out</td><td><code>POST {twin}/tools/{action}</code></td><td>Containment orders (isolate, quarantine, release)</td></tr>
+<tr><td>Screen</td><td><code>WS /v1/ws/timeline</code>, <code>/timeline</code></td><td>Every audit event, live</td></tr>
+</table>
+<p>Both signatures use the same rule: sort the keys, remove the signature field, write the JSON without spaces, and
+compute an HMAC-SHA256. <code>GET /v1/verify/signature</code> returns the exact text and signature of a stored verdict,
+so a partner can test its own verifier. Every API error has one shape: an error code, a message and the field at fault.
+The Brain's actuator calls use the Brain's names; the Twin name adapter (<code>config/twin_names.yaml</code>) knows the
+real Twin's actuators, their zones and the sensor that checks each one. To use other partners, the base address,
+transport and mode are changed in <code>config/guardian.yaml</code> or in <code>.env</code>; nothing else changes.</p>
+
+<h2>E. Security measures</h2>
+<ul>
+<li><b>Signed in both directions.</b> Readings carry an HMAC checked first, and every verdict is signed with the
+Guardian's own key.</li>
+<li><b>One API key per partner</b>, which also decides the caller identity in the logs. The service refuses to start
+without its keys.</li>
+<li><b>Replay and restarts.</b> A repeated or lower sequence number is untrusted. A reading flagged as a sequence reset
+(the Twin restarted) is accepted only if it is newer than the last reading, so an old reset cannot be replayed. The
+signed body carries the flag, so changing it breaks the signature. An accepted reset also clears that sensor's old
+history, so the sudden jump from the old level is not judged against it (pull request 35).</li>
+<li><b>Fail-safe.</b> Stale, missing or unjudgeable data becomes unknown, and a missing, expired or untrusted verdict is
+never enough for an actuator call.</li>
+<li><b>Calls are checked</b> for a verdict that is missing, unknown, expired, in another zone, not trusted or on
+another sensor than the one that checks the target, and for a quarantined device or caller. An approved call is left
+to the Brain to carry out.</li>
+<li><b>Containment cannot be turned into a weapon.</b> It has caps per zone, a growing cooldown, and a manual release.
+When the Twin answers an order with a refusal in a normal reply, the Guardian logs it as an error and still enforces
+the cut on its side.</li>
+<li><b>Every decision is logged with its reasons</b>, and a threat correlator raises a zone's threat level (normal,
+elevated, under attack) when patterns such as replay, coordinated spoofing or command injection appear.</li>
+</ul>
+
+<h2>F. Known limitations</h2>
+<ul>
+<li><b>Compromised Twin.</b> HMAC proves message integrity but cannot prove the Twin is reporting the real city
+state. Corroboration reduces this risk; a coordinated spoofing campaign can still defeat one-sensor evidence.</li>
+<li><b>False positives after Twin restarts.</b> A sequence reset accepts a fresh reading stream, but an initial step
+or remaining sensor history can trigger temporary untrusted verdicts. Repeat runs showed cuts of unrelated sensors
+during reset windows.</li>
+<li><b>Neighbour corroboration timing.</b> A real, fast traffic-jam change may first look untrusted or suspect until
+enough neighbours agree. The current timeout is about 20 s and should be confirmed with the final live cadence.</li>
+<li><b>Replay at the relay.</b> The relay filters repeated or older Twin readings before the Guardian receives them.
+Direct Guardian replay tests pass, but the relay itself cannot expose all replay cases to the Guardian.</li>
+<li><b>Containment state.</b> The Guardian persists containment and sequence state in SQLite. A test database or stale
+state can affect later runs, so runs must use a clean database or coordinate resets.</li>
+<li><b>Containment and recovery.</b> Containment caps, hysteresis, cooldown and recovery require 10 consecutive clean
+readings for one tested water-sensor release. A refused Twin containment order is logged and enforced locally by the
+Guardian.</li>
+<li><b>Twin actuator reply.</b> The Guardian can verify a physical effect only through independent configured sensors.
+If an effect sensor is missing, silent or untrusted, verification is unknown rather than confirmed.</li>
+<li><b>Power and grid calls.</b> The relay does not send Guardian-style <code>pm-*</code> power readings. Grid actuator
+calls therefore remain blocked with <code>sensor_not_found</code>; this is not a passed grid-gating case.</li>
+<li><b>Real jam false positive.</b> An earlier real compose run marked a genuine SH-05 traffic jam untrusted because
+of its rate of change and missing neighbour corroboration. The later run on <code>main</code> (Part 0, section E)
+showed the improved result (pull request 40), but neighbour timing remains sensitive.</li>
+<li><b>ML model.</b> The Isolation Forest is optional and off by default. The Guardian remains effective through
+deterministic HMAC, range, dynamics, freshness and corroboration checks.</li>
+<li><b>Audit and online baselines.</b> Baselines are learned only from trusted readings and persist in state; cold
+starts therefore have less historical certainty. Slow drift and rare attack patterns may need tuning.</li>
+</ul>
+</div>
+
+<h1 class="part">Part 4 · Test Book</h1>
+<p>The Test Book (<code>TESTBOOK.md</code> in the repository) has 16 rows. Each row names the layers that were real and
+those that were stand-ins, the trigger script, the expected behaviour of each layer, and the log file that shows the
+result. A stand-in result proves only our own test setup, never the partners' code. The book has no pass or fail
+column, so the table below says what each row's log shows. Every log a row names is in <code>main</code> and matches the
+sha256 (a fingerprint of the file's content) written in the row.</p>
+<div class="cap">Table XIII · Test Book rows, grouped by what was real, and what their logs show</div>
+<table>
+<tr><th style="width:21%">What was real</th><th style="width:27%">Rows</th><th>What the log shows</th></tr>
+<tr><td>Twin alone</td><td><code>real-jam</code>, <code>fake-reading</code>, <code>stuck-sensor</code>, <code>replay-exact</code></td><td>The four runs happened and match their rows. The real jam is logged as an incident, not a fault; the forged water level reads 180 cm for 30 ticks; the frozen one repeats 45.4 cm; the replay re-sends old readings with their old ids</td></tr>
+<tr><td>Twin with our mock Guardian for the token</td><td><code>token-reused</code>, <code>token-tampered</code></td><td>The second use of a token is refused; a token with a damaged signature is refused as invalid and nothing changes</td></tr>
+<tr><td>Twin with our stand-ins for Brain and Guardian</td><td><code>real-jam-approved</code>, <code>fake-reading-refused</code>, <code>guardian-silent</code></td><td>Stand-in results, proving our harness only: one command after an approval, none after a refusal, none and a partner-failure record when the Guardian stays silent</td></tr>
+<tr><td>Twin and real Guardian, joined by the relay</td><td><code>real-guardian-fake-reading</code></td><td>The Guardian marked the forged level untrusted 3 ms after it arrived and isolated the sensor</td></tr>
+<tr><td>Twin and real Brain, Guardian mocked (run and logged by the Brain team)</td><td><code>real-twin-brain-five-scenarios</code>, <code>real-twin-brain-twin-restart</code></td><td>All 19 of the Brain team's checks passed. In the jam scenario the Brain sent three signal commands; the real language model (Qwen on a Colab GPU) decided both jams in 2.7 s and 3.5 s. Files: <code>brain/docs/test-runs/2026-12-08/</code></td></tr>
+<tr><td>Compose start, real Guardian and relay</td><td><code>compose-guardian-containment</code></td><td>Four cut orders applied through the command door, a fifth refused at the cap of 4</td></tr>
+<tr><td>Compose start, all three real</td><td><code>compose-fake-reading</code>, <code>compose-fake-reading-replay-fix</code></td><td><b>Pass.</b> The forged level is untrusted, the sensor is cut, the Brain quarantines it and records no incident or command</td></tr>
+</table>
+<div class="cap">Table XIV · Does the Test Book cover every interaction?</div>
+<table>
+<tr><th style="width:21%">Interaction</th><th>Evidence</th></tr>
+<tr><td>Twin to Brain</td><td><code>real-twin-brain-five-scenarios</code>, <code>real-twin-brain-twin-restart</code>, and the compose rows</td></tr>
+<tr><td>Twin to Guardian</td><td><code>real-guardian-fake-reading</code>, <code>compose-guardian-containment</code></td></tr>
+<tr><td>Guardian to Brain</td><td>Verdicts reach the Brain in <code>compose-fake-reading</code></td></tr>
+<tr><td>Brain to Guardian</td><td>Permission requests, approved and blocked, in the Guardian-gate runs (<code>brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/</code>)</td></tr>
+<tr><td>All three</td><td><code>compose-fake-reading</code>, its rerun, and the real jam with the Guardian's approval (Part 0, section E)</td></tr>
+</table>
+<p>The challenge asks the Test Book to cover all three layers and every interaction between them. Table XIV gives the
+evidence for each one, including the Brain asking the Guardian for permission before it acts
+(<code>POST /v1/actuator-calls</code>): approved commands carried out, and a command backed by a forged sensor, sent by hand in the Brain's name,
+blocked.</p>
+
+<h1 class="part">Part 5 · Collaboration</h1>
+<div class="cols">
+<h2>A. Tools and workflow</h2>
+<ul>
+<li><b>Weekly calls</b> between the three teams.</li>
+<li><b>A WhatsApp group</b> for continuous messages between the three teams.</li>
+<li><b>GitHub pull requests</b> for every change, reviewed by partners. One repository, one folder per team; we commit
+only in our own folder and in shared files all three agree on.</li>
+<li><b>Written agreements</b> next to the code: one Interface Card per layer, <code>INTEGRATION.md</code> for the links,
+and <code>TESTBOOK.md</code> for the runs.</li>
+</ul>
+
+<h2>B. How we agreed across layers</h2>
+<div class="cap">Table XV · Points between the teams and what we did</div>
+<table>
+<tr><th style="width:38%">Point</th><th>What we did</th></tr>
+<tr><td>Twin's Brain link and the Brain's bridge can both publish to the Brain's bus.</td><td>Agreed who sends what, and wrote it into <code>INTEGRATION.md</code>.</td></tr>
+<tr><td>The Guardian team's first pull request (28) mixed Guardian code with shared root docs.</td><td>It was replaced by a pull request with Guardian files only (35), which was merged.</td></tr>
+<tr><td>The Twin's signed permission token is its own design.</td><td>Joint runs use the Twin's unsigned mode; the Brain's bridge sends a stand-in token.</td></tr>
+<tr><td>The Brain, the Guardian and the Twin each had their own actuator names.</td><td>Agreed with the Guardian team to use the Twin's names: the Guardian approves, then the Brain acts. Guardian adapter (PR 45), Brain side (PR 46, 49, 50).</td></tr>
+</table>
+
+<h2>C. Evidence of a joint integration run</h2>
+<p>We started all three real layers from one compose file (Twin unsigned). In the forged water level run the Guardian
+rejected the value and cut the sensor, and the Brain quarantined it without acting. The logs are in <code>logs/</code>
+(rows <code>compose-fake-reading</code> and <code>compose-fake-reading-replay-fix</code>).</p>
+<p>With the same start, the real jam went through all three layers with the real language model, and the Brain asked
+the Guardian before every command. The Guardian approved the jam's five commands and the Twin carried them out; a
+command backed by the forged sensor, sent by hand in the Brain's name, was blocked
+(<code>brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/</code>).</p>
+</div>
+</body></html>
