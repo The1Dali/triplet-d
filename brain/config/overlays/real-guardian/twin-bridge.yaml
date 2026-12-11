@@ -1,0 +1,6 @@
+# Real-Guardian overlay (python run.py --real-guardian, as in the root docker-compose.yml): merged on top of
+# config/twin-bridge.yaml. With the real Guardian, every Brain command asks it first (POST /v1/actuator-calls):
+# approved -> carried out, blocked or no answer -> nothing reaches the Twin. Env TWIN_BRIDGE_GUARDIAN_GATE still wins
+# (false turns it off). With the mock Guardian the gate stays off: it needs the real Guardian's API.
+guardian_gate:
+  enabled: true

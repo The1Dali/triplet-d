@@ -114,12 +114,12 @@ actuators:
 
 # Guardian gate (src/twin_bridge/gate.py): before each command, ask the real Guardian (POST /v1/actuator-calls,
 # guardian/INTERFACE.md 4.3) with the Brain's own names and a fresh trust_ref (POST /v1/verdicts/request on the
-# sensors behind the decision, trusted first, then the target node's own sensors). approved -> carried out here as
+# sensor that checks the target, check_sensors below; for a unit, a trusted sensor behind the decision). approved -> carried out here as
 # without the gate; forwarded -> the Guardian did it, acked from its twin_reply; blocked, refused request or no answer
-# -> acked rejected, nothing reaches the Twin. Off by default: only with the real Guardian and its name adapter.
+# -> acked rejected, nothing reaches the Twin. Off here; on with the real Guardian (config/overlays/real-guardian).
 # Address and key: the guardian bridge's (config/guardian-bridge.yaml, env GUARDIAN_URL, GUARDIAN_BRAIN_API_KEY).
 guardian_gate:
-  enabled: false                      # env TWIN_BRIDGE_GUARDIAN_GATE=true wins
+  enabled: false                      # env TWIN_BRIDGE_GUARDIAN_GATE (true / false) wins
   timeout_s: 3
   max_trust_lookups: 3                # verdict requests per command, at most
   approve_decisions: [approved]       # the Guardian allows it and leaves it to the bridge

@@ -45,6 +45,7 @@ other teams; keys go privately, never in a commit, PR or chat.
 | `GUARDIAN_URL` | guardian bridge | the real Guardian's address |
 | `GUARDIAN_BRAIN_API_KEY` | guardian bridge | the Guardian's `BRAIN_API_KEY` (or file `secrets/guardian-brain-api-key.txt`) |
 | `GUARDIAN_VERDICT_KEY` | guardian bridge | the Guardian's `GUARDIAN_HMAC_KEY`, to check its verdicts (or `secrets/keys/guardian-verdict.key`) |
+| `TWIN_BRIDGE_GUARDIAN_GATE` | twin bridge | `false` turns off the Guardian check before each command; on by default with the real Guardian (`--real-guardian`, the root compose), off with the mock |
 
 Config files: `config/*.yaml`, one per module (broker, security, input, detection, llm, scoring, output,
 timeline, graph, twin-bridge, guardian-bridge).
@@ -89,7 +90,7 @@ machine, forward it to that address and add `BRAIN_CONFIG_OVERLAY=config/overlay
 ### Test
 
 ```bash
-.venv/bin/python -m pytest -q                 # from brain/: 786 passed, 1 skipped (11 Dec 2026)
+.venv/bin/python -m pytest -q                 # from brain/: 812 passed, 1 skipped (11 Dec 2026)
 python scenarios/run.py --check               # from the repo root: the 15 scenario files are valid
 ```
 
