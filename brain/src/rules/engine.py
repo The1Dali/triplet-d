@@ -29,11 +29,15 @@ class RuleEngine:
         actions: list[ProposalAction] = []
         notes: list[str] = []
         taken: set[str] = set()
+        used_types: set[str] = set()      # target types that gave at least one action (for only_if_none)
         unit_types = {u.type for u in city.units.values()}
         for t in self.templates.get(inc.type, []):
             need = t.get("min_severity")
             if need and SEVERITY_RANK[inc.severity] < SEVERITY_RANK[need]:
                 continue
+            if t.get("only_if_none") and t["only_if_none"] in used_types:
+                continue
+            before = len(actions)
             params = self._render(t.get("params") or {}, inc)
             target = t["target"]
             if t.get("select") == "nearest_free" or target in unit_types:
@@ -45,12 +49,14 @@ class RuleEngine:
                         break
                     taken.add(action.target_id)
                     actions.append(action)
-                continue
-            found = self._actuators(t, inc.zone_id, city, exclude)
-            if not found:
-                notes.append(f"no usable {target} for {inc.zone_id}")
-            for aid in found[: int(t["max"])] if t.get("max") else found:
-                actions.append(ProposalAction(target_id=aid, action=t["action"], params=dict(params)))
+            else:
+                found = self._actuators(t, inc.zone_id, city, exclude)
+                if not found:
+                    notes.append(f"no usable {target} for {inc.zone_id}")
+                for aid in found[: int(t["max"])] if t.get("max") else found:
+                    actions.append(ProposalAction(target_id=aid, action=t["action"], params=dict(params)))
+            if len(actions) > before:
+                used_types.add(target)
         return actions, notes
 
     def justification(self, inc: Incident, actions: list[ProposalAction], notes: list[str]) -> str:

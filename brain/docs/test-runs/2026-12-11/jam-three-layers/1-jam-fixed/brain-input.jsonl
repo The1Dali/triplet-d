@@ -1,0 +1,10 @@
+{"ts": "2026-12-11T15:18:54.986Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2811, "rejected": 0, "msgs_per_s": 93.7, "avg_ms": 0.121, "replay_cache": 5919}
+{"ts": "2026-12-11T15:18:58.316Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-11T15:18:58.318Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": "readings again"}
+{"ts": "2026-12-11T15:18:58.320Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tb1797002155-000012", "summary": "city description: 6 zones, 93 sensors, 14 actuators, 6 units"}
+{"ts": "2026-12-11T15:19:07.987Z", "level": "WARNING", "module": "input", "event": "guardian_alert", "alert_id": "alert-1659ba5290", "type": "spoofing", "zone_id": "centre", "threat_level": "elevated", "devices": ["sh-05-avg-speed", "sh-05-vehicle-count", "sh-05-congestion-index"], "correlation_id": "gbr-1797002154-001323"}
+{"ts": "2026-12-11T15:19:09.530Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "sh-05-avg-speed", "state": "quarantined", "reason": "isolation: spoofing", "correlation_id": "gbr-1797002154-001366"}
+{"ts": "2026-12-11T15:19:09.532Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "sh-05-vehicle-count", "state": "quarantined", "reason": "isolation: spoofing", "correlation_id": "gbr-1797002154-001367"}
+{"ts": "2026-12-11T15:19:09.535Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "sh-05-congestion-index", "state": "quarantined", "reason": "isolation: spoofing", "correlation_id": "gbr-1797002154-001368"}
+{"ts": "2026-12-11T15:19:24.993Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2866, "rejected": 0, "msgs_per_s": 95.5, "avg_ms": 0.119, "replay_cache": 2792}
+{"ts": "2026-12-11T15:19:55.000Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2811, "rejected": 0, "msgs_per_s": 93.7, "avg_ms": 0.119, "replay_cache": 5414}

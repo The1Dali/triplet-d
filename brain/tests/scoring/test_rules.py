@@ -73,3 +73,41 @@ def test_no_meta_no_proposal(make_service, bus):
     send(svc, "brain/internal/incident", incident("inc-1", "flood", "zone-01", severity="critical"))
     assert bus.proposals("rules") == []
     assert "no city description" in bus.events("decision_skipped")[0]["summary"]
+
+
+def _quarantine(svc, device):
+    send(svc, Q + device, {"id": f"in-{device}", "timestamp": "t", "device_id": device,
+                           "state": "quarantined", "reason": "x"}, True)
+
+
+def test_high_jam_without_signal_gets_one_police_unit(svc, bus):
+    # Real Twin: north_hills has traffic nodes but no signal. Here: both zone-03 signals quarantined.
+    for s in ("signal-03", "signal-07"):
+        _quarantine(svc, s)
+    send(svc, "brain/internal/incident", incident("inc-1", "traffic_jam", "zone-03", severity="high"))
+    assert rule_actions(bus, "inc-1") == [("unit-police-01", "dispatch", {"zone_id": "zone-03"})]
+    assert "no usable traffic_signal" in bus.proposals("rules", "inc-1")[-1]["justification"]
+
+
+def test_high_jam_with_a_signal_gets_no_police(svc, bus):
+    send(svc, "brain/internal/incident", incident("inc-1", "traffic_jam", "zone-03", severity="high"))
+    assert rule_actions(bus, "inc-1") == [("signal-03", "priority", {}), ("signal-07", "priority", {})]
+
+
+def test_medium_jam_without_signal_gets_nothing(svc, bus):
+    for s in ("signal-03", "signal-07"):
+        _quarantine(svc, s)
+    send(svc, "brain/internal/incident", incident("inc-1", "traffic_jam", "zone-03", severity="medium"))
+    assert rule_actions(bus, "inc-1") == []
+
+
+def test_high_jam_without_signal_decides_police_on_rules(svc, bus):
+    # The decision, not only the rule proposal, keeps the police unit (unit cap for a high jam is 1).
+    for s in ("signal-03", "signal-07"):
+        _quarantine(svc, s)
+    send(svc, "brain/internal/llm-status", {"id": "llm-1", "timestamp": "t", "status": "offline"}, True)
+    send(svc, "brain/internal/incident", incident("inc-1", "traffic_jam", "zone-03", severity="high"))
+    [d] = bus.decisions("inc-1")
+    assert d["origin"] == "rules"
+    assert [(a["target_id"], a["action"], a["params"]["zone_id"]) for a in d["actions"]] == \
+        [("unit-police-01", "dispatch", "zone-03")]
