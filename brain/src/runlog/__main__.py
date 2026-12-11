@@ -47,8 +47,7 @@ async def run(rl: RunLog, queue: asyncio.Queue, stop: asyncio.Event, url: str, k
         if stamp is None or not stamp.get("run_id"):
             rl.log.warning("event_not_written", reason="no Twin clock yet", events=[e for e, _ in events])
             continue
-        for event_type, data in events:
-            eid = rl.write(stamp, event_type, data)
+        for eid, (event_type, data) in zip(rl.write_events(stamp, events), events):
             rl.log.info("run_log_event", event_id=eid, event_type=event_type, run_id=stamp["run_id"],
                         incident=data.get("incident"), action=data.get("chosen_action"))
     if twin is not None:

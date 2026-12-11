@@ -91,3 +91,23 @@ def test_launcher_starts_the_runlog_with_the_real_twin():
     args.real_twin = False
     args.mocks = "all"
     assert "runlog" not in run.select(args, cfg)
+
+
+def test_a_sent_decision_points_at_its_reading(rl):
+    rl.write_events(STAMP, rl.on_outcome(outcome("sent", command_id="c1")))
+    [line] = lines(rl)
+    # the Twin's dashboard accepts a reading_id in caused_by and finds the reading event itself
+    assert line["caused_by"] == ["rd0000407-TRF-01.avg_speed"]
+
+
+def test_an_escalation_points_at_the_refused_decision(rl):
+    ids = rl.write_events(STAMP, rl.on_outcome(outcome("refused", rule="S8", detail="no fresh trusted Guardian verdict")))
+    decision, escalation = lines(rl)
+    assert decision["caused_by"] == ["rd0000407-TRF-01.avg_speed"]
+    assert escalation["caused_by"] == [decision["event_id"]] and ids == [decision["event_id"], escalation["event_id"]]
+
+
+def test_a_decision_without_a_reading_has_no_cause(rl):
+    rl.write_events(STAMP, rl.on_outcome(outcome("sent", command_id="c1", correlation_id=None)))
+    [line] = lines(rl)
+    assert line["caused_by"] == []
