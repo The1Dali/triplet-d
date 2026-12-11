@@ -92,7 +92,8 @@ class Guardian:
             self.liveness, Scorer(t.scoring), self.engine, self.correlator, self.containment, self.levels,
             self.verifier)
         self.auditor = CallAuditor(cfg.policies, cfg.city, cfg.crosschecks, self.state, self.containment,
-                                   self.semantic, self.twin, self.verifier, self.correlator, self.audit, self.clock)
+                                   self.semantic, self.twin, self.verifier, self.correlator, self.audit, self.clock,
+                                   cfg.twin_names)
         self.twin_reachable: bool | None = None
         self._tasks: list[asyncio.Task[None]] = []
         self.audit.emit("system", f"guardian started (transport={g.twin.transport}, mode={g.twin.mode})",

@@ -290,6 +290,25 @@ class ContainmentCfg(_M):
     backoff_factor: float = 2
 
 
+class TwinActuatorNames(_M):
+    twin_action: str
+    guardian_sensor_prefix: str
+    preview_required: bool = False
+    actions: dict[str, dict[str, Any]]
+
+
+class TwinActuatorTarget(_M):
+    zone_id: str
+    guardian_sensor_id: str
+
+
+class TwinNames(_M):
+    sensors: dict[str, str]
+    actuators: dict[str, TwinActuatorNames]
+    targets: dict[str, TwinActuatorTarget]
+    units: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+
 class Policies(_M):
     actuators: dict[str, ActuatorSpec]
     expectations: dict[str, dict[str, Expectation]] = Field(default_factory=dict)
@@ -374,6 +393,7 @@ class GuardianConfig(BaseModel):
     city: CityModel
     policies: Policies
     attacks: AttackPatterns
+    twin_names: TwinNames
     config_dir: Path
 
     @model_validator(mode="after")
@@ -386,6 +406,16 @@ class GuardianConfig(BaseModel):
         for aid, a in self.policies.actuators.items():
             if a.zone_id and a.zone_id not in zones:
                 raise ValueError(f"policies.actuators.{aid}.zone_id {a.zone_id!r} is not in city_model")
+        for aid, target in self.twin_names.targets.items():
+            if target.zone_id not in zones:
+                raise ValueError(f"twin_names.targets.{aid}.zone_id {target.zone_id!r} is not in city_model")
+            suffix = aid.rsplit("-", 1)[-1]
+            route = self.twin_names.actuators.get(suffix)
+            if route is None:
+                raise ValueError(f"twin_names.targets.{aid} has no actuator suffix mapping")
+            node_id = aid.rsplit("-", 1)[0]
+            if target.guardian_sensor_id != f"{route.guardian_sensor_prefix}-{node_id}":
+                raise ValueError(f"twin_names.targets.{aid}.guardian_sensor_id must check node {node_id!r}")
         for t in [*self.thresholds.fields, *self.thresholds.events]:
             if t not in self.sensors.sensor_types:
                 raise ValueError(f"thresholds references unknown sensor_type {t!r}")
@@ -407,6 +437,7 @@ FILES = {
     "city": "city_model.yaml",
     "policies": "policies.yaml",
     "attacks": "attack_patterns.yaml",
+    "twin_names": "twin_names.yaml",
 }
 
 

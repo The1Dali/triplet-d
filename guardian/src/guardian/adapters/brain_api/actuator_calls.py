@@ -12,6 +12,6 @@ router = APIRouter(prefix="/v1", tags=["actuators"])
 
 @router.post("/actuator-calls", response_model=DecisionOut, responses={422: {"model": ErrorOut}})
 async def actuator_call(call: ActuatorCallIn, request: Request, caller: str = Depends(require_caller)) -> DecisionOut:
-    """Returns 200 with `decision: forwarded|blocked` and the reasons; blocked calls never reach the Twin."""
+    """Returns approved, forwarded (legacy gateway), or blocked; approved calls are not sent to the Twin."""
     d = await guardian_of(request).auditor.handle(call.to_call(), caller)
     return DecisionOut.from_decision(d)

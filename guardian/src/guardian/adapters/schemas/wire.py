@@ -98,6 +98,7 @@ class ActuatorCallIn(_Strict):
     action: Literal[
         "set_valve_state", "set_grid_state", "set_signal", "dispatch_unit",
         "quarantine_device", "isolate_sensor", "clear_quarantine",
+        "normal", "priority", "open", "close", "shed", "dispatch",
     ]
     params: dict[str, Any] = Field(default_factory=dict)
     zone_id: StrictStr | None = None
@@ -123,7 +124,7 @@ class TwinReply(BaseModel):
 
 class DecisionOut(_Strict):
     call_id: str
-    decision: Literal["forwarded", "blocked"]
+    decision: Literal["approved", "forwarded", "blocked"]
     reasons: list[str]
     twin_reply: dict[str, Any] | None
 
