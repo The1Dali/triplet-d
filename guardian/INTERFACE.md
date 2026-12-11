@@ -181,6 +181,13 @@ gets `422` with the error model. A well-formed reading with a bad HMAC gets an `
 
 A verdict is valid until `expires_at` (TTL 30 s). Use its `verdict_id` as `trust_ref` in actuator calls.
 
+For a rate-flagged traffic-camera reading, the Guardian may first publish `suspect` with
+`awaiting_neighbor_readings` while configured road neighbors catch up. This is non-blocking: if at least
+`min_sources` eligible neighbor readings with timestamps at or after the target reading arrive within the
+configured pending window (1 s by default), the Guardian publishes a new verdict for the same reading. If they
+do not, the reading remains `suspect`; consumers should use the latest streamed verdict and never act on the
+provisional one.
+
 ### 4.3 Actuator call (Brain → Guardian → Twin)
 
 `POST /v1/actuator-calls`. The Brain never calls the Twin's actuators directly.

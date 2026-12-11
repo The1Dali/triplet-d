@@ -43,15 +43,21 @@ class VerdictEngine:
     def verify(self, v: Verdict) -> bool:
         return self.signer.verify(verdict_payload(v), v.signature)
 
-    def publish(self, v: Verdict, reading: Reading | None = None) -> Verdict:
-        """reading is set only when the reading passed the hard gates and belongs in history."""
+    def publish(self, v: Verdict, reading: Reading | None = None, *, revise_reading: bool = False) -> Verdict:
+        """Publish a verdict, optionally revising the history entry for an already accepted reading."""
         self.sign(v)
         self.state.put_verdict(v)
         if reading is not None:
             s = self.state.get(reading.sensor_id)
             if s is not None:
-                s.latest_verdict = v
-                s.history.append(HistEntry(reading.ts, reading.value, v.status))
+                if revise_reading:
+                    if (s.latest_reading is not None and s.latest_reading.sequence_no == reading.sequence_no
+                            and s.history):
+                        s.latest_verdict = v
+                        s.history[-1].status = v.status
+                else:
+                    s.latest_verdict = v
+                    s.history.append(HistEntry(reading.ts, reading.value, v.status))
                 if v.status == Status.trusted:
                     self.state.set_lkg(reading)
                     for learner in self.learners:

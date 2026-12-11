@@ -64,6 +64,22 @@ class CrosscheckDetector:
         # trusted, or self-consistent and merely awaiting corroboration itself (avoids event deadlock)
         return v.status == Status.trusted or (v.self_consistent and v.status != Status.untrusted)
 
+    def traffic_neighbor_ids(self, sensor_id: str) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(self.cc.traffic_camera_neighbors.get(sensor_id, [])))
+
+    def ready_traffic_neighbors(self, r: Reading) -> int:
+        ready = 0
+        for peer_id in self.traffic_neighbor_ids(r.sensor_id):
+            peer = self.state.get(peer_id)
+            if (peer is not None and peer.sensor_type == "traffic_camera" and peer.latest_reading is not None
+                    and peer.latest_reading.ts >= r.ts and self._source_ok(peer, r.ts)):
+                ready += 1
+        return ready
+
+    def awaiting_traffic_neighbors(self, r: Reading) -> bool:
+        return (bool(self.traffic_neighbor_ids(r.sensor_id))
+                and self.ready_traffic_neighbors(r) < self.cc.min_sources)
+
     def _traffic_trend(self, s: SensorState) -> bool:
         latest = s.latest_reading
         if latest is None:
@@ -110,7 +126,7 @@ class CrosscheckDetector:
                 continue
             if (r.sensor_type == "traffic_camera" and src.sensor_type == "traffic_camera"
                     and r.sensor_id in self.cc.traffic_camera_neighbors):
-                peers = self.cc.traffic_camera_neighbors[r.sensor_id]
+                peers = self.traffic_neighbor_ids(r.sensor_id)
                 sources = [s for peer in dict.fromkeys(peers)
                            if (s := self.state.get(peer)) is not None and s.sensor_type == src.sensor_type]
             else:

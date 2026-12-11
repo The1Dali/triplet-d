@@ -4,6 +4,8 @@ Nothing here raises to the caller: errors become an audit event plus an `unknown
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from guardian.actuator_watch.effect_verifier import EffectVerifier
@@ -12,7 +14,7 @@ from guardian.clock import Clock
 from guardian.config import GuardianConfig
 from guardian.containment.manager import ContainmentManager
 from guardian.detectors.authenticity import AuthenticityDetector
-from guardian.detectors.base import L4, ok
+from guardian.detectors.base import L4, L5, ok
 from guardian.detectors.crosscheck import CrosscheckDetector
 from guardian.detectors.dynamics import DynamicsDetector
 from guardian.detectors.freshness import FreshnessDetector
@@ -31,6 +33,16 @@ from guardian.trust.verdict_engine import VerdictEngine
 EVENT_CLAIMS = {"rate_of_change", "zscore_outlier", "baseline_deviation"}
 
 
+@dataclass
+class PendingTrafficVerdict:
+    reading: Reading
+    results: list[LayerResult]
+    threat: ThreatLevel
+    claim_event: bool
+    notable: bool
+    expires_at: datetime
+
+
 class Pipeline:
     def __init__(self, cfg: GuardianConfig, clock: Clock, state: StateStore, audit: AuditLogger,
                  l1: AuthenticityDetector, l2: FreshnessDetector, l3a: PlausibilityDetector,
@@ -41,6 +53,7 @@ class Pipeline:
         self.l1, self.l2, self.l3a, self.l3b, self.l4, self.l5, self.l6 = l1, l2, l3a, l3b, l4, l5, l6
         self.scorer, self.engine, self.correlator = scorer, engine, correlator
         self.containment, self.levels, self.verifier = containment, levels, verifier
+        self._pending_traffic: dict[str, PendingTrafficVerdict] = {}
 
     async def ingest_many(self, items: list[Any], source: str = "twin") -> list[Verdict | IngestError]:
         return [await self.ingest(raw, source) for raw in items]
@@ -107,23 +120,43 @@ class Pipeline:
             dyn.append(ok(L4, f"change explained by in-flight actuator call {explained}",
                           reason="explained_by_actuator"))
         results += dyn
+        results += r6
         notable = self.l5.is_notable(reading)
         dyn_flag = any(not r.passed for r in dyn)
         claim = notable or any(not r.passed and r.reason_code in EVENT_CLAIMS for r in dyn)
         agree = 0
+        pending_traffic = False
         tight = threat.rank >= ThreatLevel.elevated.rank
         # an in-flight actuator order explains the change: weather-type corroboration would contradict it
         if "corroboration" in checks and not explained and (notable or dyn_flag or tight):
             r5, agree = self.l5.check(reading, claim)
-            results += r5
-        results += r6
-        return await self._finish(reading, results, threat, accepted=True, prev=prev, agree=agree, notable=notable)
+            pending_traffic = (
+                reading.sensor_type == "traffic_camera"
+                and any(not r.passed and r.reason_code == "rate_of_change" for r in dyn)
+                and not any(not r.passed and r.layer != L4 for r in results)
+                and not self.containment.contained_reason(reading.sensor_id)
+                and self.l5.awaiting_traffic_neighbors(reading)
+            )
+            if pending_traffic:
+                agree = 0
+            else:
+                results += r5
+        return await self._finish(reading, results, threat, accepted=True, prev=prev, agree=agree, notable=notable,
+                                  pending_traffic=pending_traffic, claim_event=claim)
 
     async def _finish(self, reading: Reading, results: list[LayerResult], threat: ThreatLevel, *,
                       accepted: bool, prev: dict[str, Any] | None = None, agree: int = 0,
-                      notable: bool = False) -> Verdict:
+                      notable: bool = False, pending_traffic: bool = False, claim_event: bool = False) -> Verdict:
         sc = self.scorer.score(results, threat, agree)
         status, score, reasons = sc.status, sc.score, list(sc.reasons)
+        raw_status = sc.status
+        if pending_traffic:
+            status = Status.suspect
+            raw_status = Status.suspect
+            score = min(max(score, self.cfg.thresholds.scoring.cutoffs.suspect),
+                        (self.cfg.thresholds.scoring.cutoffs.suspect
+                         + self.cfg.thresholds.scoring.cutoffs.trusted) / 2)
+            reasons.append("awaiting_neighbor_readings")
         contained = self.containment.contained_reason(reading.sensor_id) if accepted else None
         if contained:
             status = Status.untrusted
@@ -132,7 +165,7 @@ class Pipeline:
         v = self.engine.build(
             sensor_id=reading.sensor_id, sequence_no=reading.sequence_no, status=status, score=score,
             reasons=reasons, results=results, threat=threat, sensor_type=reading.sensor_type,
-            zone_id=reading.zone_id, raw_status=sc.status, self_consistent=sc.self_consistent and accepted,
+            zone_id=reading.zone_id, raw_status=raw_status, self_consistent=sc.self_consistent and accepted,
             corroborated=sc.corroborated, corroborating_sources=agree, notable=notable, value=reading.value)
         responses = self.correlator.observe_verdict(v)
         v.action_taken = self.correlator.planned_action(responses) or (
@@ -143,7 +176,70 @@ class Pipeline:
             await self.containment.on_verdict(v)
             if v.self_consistent or "rate_of_change" in v.reasons:
                 await self.verifier.observe_reading(reading, prev)
+            self._track_pending_traffic(reading, results, threat, claim_event, notable, pending_traffic)
+            await self._reevaluate_pending_traffic(reading.sensor_id)
         return v
+
+    def _track_pending_traffic(self, reading: Reading, results: list[LayerResult], threat: ThreatLevel,
+                               claim_event: bool, notable: bool, pending_traffic: bool) -> None:
+        now = self.clock.now()
+        for sensor_id, pending in list(self._pending_traffic.items()):
+            if pending.expires_at <= now:
+                del self._pending_traffic[sensor_id]
+        if not pending_traffic:
+            self._pending_traffic.pop(reading.sensor_id, None)
+            return
+        self._pending_traffic[reading.sensor_id] = PendingTrafficVerdict(
+            reading=reading,
+            results=[result for result in results if result.layer != L5],
+            threat=threat,
+            claim_event=claim_event,
+            notable=notable,
+            expires_at=now + timedelta(seconds=self.cfg.crosschecks.traffic_neighbor_pending_s),
+        )
+
+    async def _reevaluate_pending_traffic(self, peer_id: str) -> None:
+        now = self.clock.now()
+        for sensor_id, pending in list(self._pending_traffic.items()):
+            if pending.expires_at <= now:
+                del self._pending_traffic[sensor_id]
+                continue
+            if peer_id not in self.l5.traffic_neighbor_ids(sensor_id):
+                continue
+            target = self.state.get(sensor_id)
+            if (target is None or target.latest_reading is None or target.latest_verdict is None
+                    or target.latest_reading.sequence_no != pending.reading.sequence_no
+                    or target.latest_verdict.sequence_no != pending.reading.sequence_no
+                    or "awaiting_neighbor_readings" not in target.latest_verdict.reasons):
+                del self._pending_traffic[sensor_id]
+                continue
+            if self.l5.ready_traffic_neighbors(pending.reading) < self.cfg.crosschecks.min_sources:
+                continue
+            del self._pending_traffic[sensor_id]
+            await self._revise_pending_traffic(pending)
+
+    async def _revise_pending_traffic(self, pending: PendingTrafficVerdict) -> None:
+        l5_results, agree = self.l5.check(pending.reading, pending.claim_event)
+        results = [*pending.results, *l5_results]
+        sc = self.scorer.score(results, pending.threat, agree)
+        status, score, reasons = sc.status, sc.score, list(sc.reasons)
+        contained = self.containment.contained_reason(pending.reading.sensor_id)
+        if contained:
+            status = Status.untrusted
+            reasons.append(contained)
+            score = min(score, round(self.cfg.thresholds.scoring.cutoffs.suspect - 0.01, 4))
+        v = self.engine.build(
+            sensor_id=pending.reading.sensor_id, sequence_no=pending.reading.sequence_no, status=status, score=score,
+            reasons=reasons, results=results, threat=pending.threat, sensor_type=pending.reading.sensor_type,
+            zone_id=pending.reading.zone_id, raw_status=sc.status, self_consistent=sc.self_consistent,
+            corroborated=sc.corroborated, corroborating_sources=agree, notable=pending.notable,
+            value=pending.reading.value,
+        )
+        responses = self.correlator.observe_verdict(v)
+        v.action_taken = self.correlator.planned_action(responses)
+        self.engine.publish(v, pending.reading, revise_reading=True)
+        await self.correlator.execute(responses)
+        await self.containment.on_verdict(v)
 
     # ---------- Brain-facing verdict requests
     def request_verdict(self, sensor_id: str, sequence_no: int | None = None) -> Verdict:

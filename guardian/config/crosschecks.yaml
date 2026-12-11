@@ -14,8 +14,11 @@ adjacency:
 # aligned with the Twin topology if its seed or generated graph changes.
 traffic_camera_neighbors:
   cam-trf-01: [cam-trf-04, cam-trf-07]
+  cam-sh-05: [cam-sh-06, cam-trf-02, cam-trf-06, cam-trf-08]
 traffic_trend_window_s: 30
-traffic_trend_sigma: 3
+traffic_trend_sigma: 2.5
+# Keep a rate-flagged jam provisional briefly while the configured road peers publish their samples.
+traffic_neighbor_pending_s: 1
 # rules[<sensor_type>] or rules["emergency_call:<incident_type>"] -> list of sources.
 # A source sensor "agrees" when it is in the same event state (thresholds.events) as the target.
 # presence_only sources vote only when present (a second caller); absence is not disagreement.

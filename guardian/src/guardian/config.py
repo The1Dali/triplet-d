@@ -216,6 +216,7 @@ class Crosschecks(_M):
     traffic_camera_neighbors: dict[str, list[str]] = Field(default_factory=dict)
     traffic_trend_window_s: float = Field(default=30, gt=0)
     traffic_trend_sigma: float = Field(default=3, gt=0)
+    traffic_neighbor_pending_s: float = Field(default=1, gt=0)
     rules: dict[str, list[CrossSource]] = Field(default_factory=dict)
 
 

@@ -156,6 +156,86 @@ def test_l5_local_jam_trends_ignore_distant_calm_cameras(harness: Harness) -> No
     assert agreeing_sources == 2
 
 
+async def test_pipeline_revises_provisional_jam_after_road_neighbors_arrive(
+        harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
+    target_baseline = {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}
+    target_jam = {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73}
+    neighbor_samples = (
+        ("cam-trf-04", "zone-07",
+         {"vehicle_count": 50, "avg_speed_kmh": 33.7, "congestion_score": 0.401},
+         {"vehicle_count": 66, "avg_speed_kmh": 28.3, "congestion_score": 0.529}),
+        ("cam-trf-07", "zone-dip-1-2",
+         {"vehicle_count": 46, "avg_speed_kmh": 35.3, "congestion_score": 0.343},
+         {"vehicle_count": 62, "avg_speed_kmh": 27.8, "congestion_score": 0.483}),
+    )
+    _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2", target_baseline, n=3)
+    for sid, zone, baseline, _ in neighbor_samples:
+        _seed(harness, sid, "traffic_camera", zone, baseline, n=3)
+
+    initial = (await harness.push(envelope(
+        sensor_id="cam-trf-01", sensor_type="traffic_camera", zone_id="zone-dip-1-2",
+        value=target_jam, seq=4, ts=T0 + timedelta(seconds=12),
+    )))[0]
+    target = harness.g.state.get("cam-trf-01")
+    assert initial["status"] == "suspect"
+    assert "awaiting_neighbor_readings" in initial["reasons"]
+    assert target is not None and target.latest_verdict is not None
+    assert target.latest_verdict.status == Status.suspect
+    history_length = len(target.history)
+
+    for index, (sid, zone, _, current) in enumerate(neighbor_samples):
+        harness.clock.advance(0.1)
+        await harness.push(envelope(
+            sensor_id=sid, sensor_type="traffic_camera", zone_id=zone, value=current, seq=4,
+            ts=T0 + timedelta(seconds=12.05 + index * 0.02),
+        ))
+
+    assert target.latest_verdict is not None
+    assert target.latest_verdict.status == Status.trusted
+    assert target.latest_verdict.corroborating_sources == 2
+    assert "awaiting_neighbor_readings" not in target.latest_verdict.reasons
+    assert len(target.history) == history_length
+    assert target.history[-1].status == Status.trusted
+    assert target.lkg is not None and target.lkg.sequence_no == 4
+    requested = await harness.api("POST", "/v1/verdicts/request", json={
+        "sensor_id": "cam-trf-01", "sequence_no": 4,
+    })
+    assert requested.status_code == 200 and requested.json()["status"] == "trusted"
+
+
+async def test_provisional_traffic_jam_does_not_promote_after_pending_window(
+        harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
+    baseline = {"vehicle_count": 40, "avg_speed_kmh": 45.0, "congestion_score": 0.3}
+    spread = {"vehicle_count": 68, "avg_speed_kmh": 32.0, "congestion_score": 0.5}
+    _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2",
+          {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}, n=3)
+    for sid, zone in (("cam-trf-04", "zone-07"), ("cam-trf-07", "zone-dip-1-2")):
+        _seed(harness, sid, "traffic_camera", zone, baseline, n=3)
+
+    await harness.push(envelope(
+        sensor_id="cam-trf-01", sensor_type="traffic_camera", zone_id="zone-dip-1-2",
+        value={"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73},
+        seq=4, ts=T0 + timedelta(seconds=12),
+    ))
+    harness.clock.advance(harness.g.cfg.crosschecks.traffic_neighbor_pending_s + 0.1)
+    for sid, zone in (("cam-trf-04", "zone-07"), ("cam-trf-07", "zone-dip-1-2")):
+        await harness.push(envelope(
+            sensor_id=sid, sensor_type="traffic_camera", zone_id=zone, value=spread, seq=4,
+            ts=T0 + timedelta(seconds=12.1),
+        ))
+
+    target = harness.g.state.get("cam-trf-01")
+    assert target is not None and target.latest_verdict is not None
+    assert target.latest_verdict.status == Status.suspect
+    assert "awaiting_neighbor_readings" in target.latest_verdict.reasons
+
+
+def test_sh05_uses_twin_road_neighbors(harness: Harness) -> None:
+    assert harness.g.cfg.crosschecks.traffic_camera_neighbors["cam-sh-05"] == [
+        "cam-sh-06", "cam-trf-02", "cam-trf-06", "cam-trf-08",
+    ]
+
+
 async def test_pipeline_trusts_rate_flagged_jam_with_local_trend_support(
         harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
     target_baseline = {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}
@@ -165,7 +245,7 @@ async def test_pipeline_trusts_rate_flagged_jam_with_local_trend_support(
     _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2", target_baseline, n=3)
     for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
         _seed(harness, sid, "traffic_camera", zone, peer_baseline, n=3)
-        _set_latest_traffic_reading(harness, sid, zone, peer_spread, dt=11)
+        _set_latest_traffic_reading(harness, sid, zone, peer_spread, dt=13)
     for i, zone in enumerate(("zone-03", "zone-08", "zone-07", "zone-dip-1-2"), 1):
         _seed(harness, f"cam-far-{i:02d}", "traffic_camera", zone, calm, n=3)
 
@@ -181,7 +261,7 @@ async def test_pipeline_trusts_rate_flagged_jam_with_local_trend_support(
     assert target.latest_verdict.corroborating_sources == 2 and not target.latest_verdict.notable
 
 
-async def test_pipeline_keeps_isolated_spoof_untrusted_despite_distant_jams(
+async def test_pipeline_keeps_isolated_spoof_suspect_until_neighbor_samples_arrive(
         harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
     target_baseline = {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}
     calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
@@ -197,8 +277,8 @@ async def test_pipeline_keeps_isolated_spoof_untrusted_despite_distant_jams(
         value=distant_jam, seq=4, ts=T0 + timedelta(seconds=12),
     )))[0]
 
-    assert verdict["status"] == "untrusted"
-    assert "no_neighbour_congestion_corroboration" in verdict["reasons"]
+    assert verdict["status"] == "suspect"
+    assert "awaiting_neighbor_readings" in verdict["reasons"]
 
 
 def test_l5_distant_jams_do_not_corroborate_an_isolated_camera(harness: Harness) -> None:
