@@ -61,7 +61,19 @@ def test_t5_is_b3_under_its_own_id():
 def test_testbook_render_has_every_scenario():
     text = make_testbook.render()
     for sid in ALL:
-        assert f"## {sid}" in text and f"python scenarios/run.py {sid}" in text
+        assert f"### {sid}" in text and f"python scenarios/run.py {sid}" in text
+    assert text.startswith(make_testbook.BEGIN) and text.rstrip().endswith(make_testbook.END)
+
+
+def test_testbook_section_keeps_the_other_teams_rows():
+    others = "# Test Book\n\n| ID | Name |\n|---|---|\n| real-jam | Real traffic jam |\n"
+    once = make_testbook.updated(others)
+    assert once.startswith(others) and make_testbook.BEGIN in once
+    assert make_testbook.updated(once) == once                      # refreshing changes nothing
+    stale = once.replace("### B1", "### B1-old")
+    assert make_testbook.updated(stale) == once                     # an old section is replaced, not added twice
+    after = once + "\n## Notes added later by another team\n"
+    assert make_testbook.updated(after).endswith("## Notes added later by another team\n")
 
 
 def test_testbook_is_up_to_date():

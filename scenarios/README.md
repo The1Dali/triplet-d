@@ -1,7 +1,8 @@
 # Scenarios
 
 One YAML file per Test Book scenario, one command per run, one log file per run (Phase 1 rule R2).
-`TESTBOOK.md` at the repo root is generated from these files.
+The City Brain section of `TESTBOOK.md` (repo root, between its BEGIN and END markers) is generated from these
+files and the newest log of each one; the rest of that shared file belongs to the other teams and is kept as it is.
 
 ```
 python scenarios/run.py B3          # run one scenario (also ./scenarios/run B3, scenarios\run.cmd B3, .\scenarios\run.ps1 B3)
@@ -9,7 +10,7 @@ python scenarios/run.py --all       # all of them, in turn
 python scenarios/run.py --list      # ids, durations, names
 python scenarios/run.py --check     # validate the files (no broker)
 python scenarios/run.py B3 --plan   # the control messages a run sends (no broker)
-python scenarios/make_testbook.py   # regenerate TESTBOOK.md after editing a file
+python scenarios/make_testbook.py   # refresh the Brain section of TESTBOOK.md after editing a file or a run
 ```
 
 | ID | Scenario | ID | Scenario |
