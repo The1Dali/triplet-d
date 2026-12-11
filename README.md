@@ -2,7 +2,7 @@
 
 **One simulated city and three layers that have to agree on it: a Twin that is the city, a City Brain that decides what to do, and a Guardian that checks whether the data is telling the truth.**
 
-A water sensor in the city reports 180.0. Nothing in the simulation produced that number. The Twin shows it. The Guardian has to say whether it can be believed. The Brain has to decide whether any valve moves because of it. This repository holds the three programs that answer those questions, and the logs that show which answers we can prove today.
+A water sensor in the city reports 180.0. Nothing in the simulation produced that number. The Twin shows it. The Guardian has to say whether it can be believed. The Brain has to decide whether any valve moves because of it. This repository holds the three programs that answer those questions, and the logs that show the answers.
 
 Everything on this page carries one of four evidence tags, so you can tell a result from an intention at a glance (see [What has run](#what-has-run-and-where-the-proof-sits)).
 
@@ -43,10 +43,10 @@ flowchart LR
   G -->|"verdicts, WebSocket"| M
   G -->|"POST /tools/action"| R
   R -->|"MCP: cut and release"| T
-  M -.->|"actuator calls"| G
+  B -->|"actuator calls: approve, then act"| G
 ```
 
-A solid line has run between the real layers, with a saved log. The dashed line (the Brain asking the Guardian before it acts) has not. A line that has run is not a line that always gives the right answer: see [What has run](#what-has-run-and-where-the-proof-sits). Details are in [INTEGRATION.md](INTEGRATION.md).
+Every line has run between the real layers, with a saved log, the Brain asking the Guardian before it acts included: see [What has run](#what-has-run-and-where-the-proof-sits). Details are in [INTEGRATION.md](INTEGRATION.md).
 
 ---
 
@@ -61,6 +61,8 @@ A solid line has run between the real layers, with a saved log. The dashed line 
 **Every event points to its cause.** The shared log links each event to the one that triggered it, and anything produced by a stand-in says so with `stand_in: true`. You can follow one reading to its verdict, its decision and its command without guessing which layer wrote what.
 
 **The Twin speaks both partners' languages.** It translates eight sensor kinds for the Brain's message bus over TLS, keeps a retained Last Will message so the Brain learns if the Twin dies, forwards each late reading once and recovers cleanly after a restart. Its relay toward the Guardian was built from the Guardian's own Interface Card and reproduces the worked HMAC example in it.
+
+**The Brain asks before it acts.** Before every command the Brain's Twin bridge calls the Guardian (`POST /v1/actuator-calls`) with a fresh verdict on the sensor that checks the target. Only an approved command reaches the Twin; a blocked one, or a Guardian that does not answer, stops it. This is on by default whenever the real Guardian runs.
 
 **The Brain brings its own tooling.** A live timeline on port 8090, a graph context API on port 8095, a language model that can be swapped for a mock when there is no GPU, and a check runner that plays calm, fake, stuck, replay and jam cases against the real Twin.
 
@@ -83,21 +85,30 @@ Four tags, used everywhere in this repository:
 | **Stand-in only** | It ran against a small fake (a stand-in) of the other layer. Every event a stand-in produces carries `stand_in: true`. |
 | **On paper** | The interface is written down. Nobody has run it. |
 
-State of 10 December 2026, one row per interaction. Row names refer to [TESTBOOK.md](TESTBOOK.md).
+One row per interaction. Row names refer to [TESTBOOK.md](TESTBOOK.md); the Brain team's runs are in [`brain/docs/test-runs/`](brain/docs/test-runs/).
 
-| Interaction | Tag | What it shows, and what it does not |
+| Interaction | Tag | What it shows |
 |---|---|---|
-| Twin to Brain | Logged by that team | The Brain team ran its bridge against the real Twin ([`brain/docs/test-runs/`](brain/docs/test-runs/)). The Twin runs with unsigned tokens for this. |
+| Twin to Brain | Logged by that team | The Brain's bridge reads and commands the real Twin ([`brain/docs/test-runs/`](brain/docs/test-runs/)). The Twin runs with unsigned tokens for this. |
 | Twin to Guardian, and orders back | Logged here | Readings go in and cut orders come back through the Twin's relay (row `compose-guardian-containment`). |
-| Brain to Guardian | Logged here, partly | The Brain receives the real Guardian's verdicts. Its permission request before an action has not run between the real layers. |
-| All three real, fake water level | Logged here | The Guardian rejects the value, the sensor is cut, the Brain sends no command (row `compose-fake-reading`). The Brain recorded no incident or decision. |
-| All three real, real traffic jam | Logged here, **wrong result** | The Guardian rejects a real jam as faked data, so the Brain does not act (row `compose-real-jam`). |
+| Guardian to Brain | Logged here | The Brain receives the real Guardian's verdicts and quarantines what it rejects (row `compose-fake-reading`). |
+| Brain to Guardian | Logged by that team | Before each command the Brain asks the real Guardian. All five commands of the real jam were approved and carried out; a command backed by the forged sensor was blocked ([`guardian-gate-three-layers/`](brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/)). |
+| All three real, fake water level | Logged here | The Guardian rejects the value, the sensor is cut, the Brain sends no command (row `compose-fake-reading`). |
+| All three real, real traffic jam | Logged by that team | The Brain, with the real language model (`qwen2.5-coder:7b`), decides the jam's four incidents in 2.6 to 4.8 s; the Guardian approves its three signal priorities and two police units, and the Twin carries them out (run C1 in [`guardian-gate-three-layers/`](brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/)). |
 
-The Brain used a mock language model in these runs.
+The real jam with the Guardian's approval, command by command:
+
+| Command | Guardian | Twin | Effect |
+|---|---|---|---|
+| `trf-06-signal` priority | approved | carried out | 24.4 → 27.4 km/h |
+| `sh-05-signal` priority | approved | carried out | 7.3 → 10.4 km/h |
+| `unit-police-01` to centre | approved | carried out | |
+| `unit-police-02` to north-hills | approved | carried out | |
+| `trf-05-signal` priority | approved | carried out | 35.4 → 38.7 km/h |
 
 ### What the Twin's own logs show
 
-Six scenarios ran live against the Twin on 8 December 2026. A *tick* is one step of the simulated clock. Each log is a JSON Lines file (one event per line) in which an event names the event that caused it in `caused_by`, so you can follow a chain from a reading to what it triggered.
+Six scenarios ran live against the Twin. A *tick* is one step of the simulated clock. Each log is a JSON Lines file (one event per line) in which an event names the event that caused it in `caused_by`, so you can follow a chain from a reading to what it triggered.
 
 | Scenario | What was done to the city | What the log shows | Tag |
 |---|---|---|---|
@@ -108,18 +119,19 @@ Six scenarios ran live against the Twin on 8 December 2026. A *tick* is one step
 | Permission token used twice | One signed token is sent twice, under two request keys | First use accepted at tick 3, second refused `TOKEN_REUSED` at tick 5 | [Logged here](logs/token-reused-run-42-002.jsonl) |
 | Permission token tampered | One character of the token's signature is changed | Refused `TOKEN_INVALID` at tick 3, no action recorded | [Logged here](logs/token-tampered-run-42-003.jsonl) |
 
-These six show how the Twin behaves when it is hurt. They say nothing yet about how the Brain or the Guardian respond, and we do not use them that way. The two token rows used the Twin team's own stand-in for the Guardian to mint the token. Every log is a plain text file: open it and read it.
+These six show how the Twin behaves when it is hurt. How the Brain and the Guardian respond is in the table above. The two token rows used the Twin team's own stand-in for the Guardian to mint the token. Every log is a plain text file: open it and read it.
 
 ## Follow one false reading through the city
 
-The chain the three layers are meant to hold together, and how much of it has run:
+The chain the three layers hold together, with all three real (row `compose-fake-reading`):
 
-| Step | What should happen | Where it stands |
+| Step | What happens | Where it stands |
 |---|---|---|
 | 1 | The Twin shows water sensor `WAT-01` at 180.0, a value no real sensor produced. | **Logged here** (`compose-fake-reading`). |
 | 2 | The reading reaches the real Guardian, which returns a verdict. | **Logged here**: untrusted, and `WAT-01` is cut through the relay. |
-| 3 | The Brain sees that the Guardian does not trust the reading, chooses no action and says why. | **Partly**: it received the verdict and marked the sensor quarantined. It wrote no decision or escalation. |
+| 3 | The Brain sees that the Guardian does not trust the reading and chooses no action. | **Logged here**: it received the verdict and marked the sensor quarantined. |
 | 4 | The Twin receives no actuator command and its state does not change. | **Logged here**: no actuator command. The only change is the cut sensor. |
+| 5 | A command backed by that reading is asked of the Guardian anyway, as the Brain. | **Logged by that team**: blocked (`trust_ref_not_trusted`, `sensor_isolated`), nothing reaches the Twin (run C2 in [`guardian-gate-three-layers/`](brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/)). |
 
 ---
 
@@ -127,9 +139,9 @@ The chain the three layers are meant to hold together, and how much of it has ru
 
 Anything that changes the city (a traffic signal, a valve) goes through one tool, `actuate`. It refuses a command unless the command carries a permission token: a short signed slip that says "the Guardian allows this action". The Twin checks the signature, checks that the slip is the one it expects, and refuses a slip it has already seen.
 
-- **Two modes.** `unsigned` accepts the Brain bridge's stand-in token, which is what makes today's Twin and Brain runs possible. `signed` accepts only tokens signed with the Guardian's private key. The Twin ships in `unsigned` mode.
+- **Two modes.** `unsigned` accepts the Brain bridge's stand-in token, which is what the three-layer runs use. `signed` accepts only tokens signed with the Guardian's private key. The Twin ships in `unsigned` mode.
 - **What a signed Twin refuses**, shown live: a reused token (`TOKEN_REUSED`) and a tampered one (`TOKEN_INVALID`). See the last two rows of the table above.
-- **A caution for the jury.** The token format is a design choice of the Twin layer. The challenge text does not define one. Which layer mints tokens in a joint run is not settled yet.
+- **A caution for the jury.** The token format is a design choice of the Twin layer. The challenge text does not define one. In joint runs the Guardian's approval comes from its actuator-call check (above), and the Twin runs unsigned.
 - **A caution for anyone running the three layers together.** Use the unsigned Twin. A signed Twin refuses the Brain bridge's stand-in tokens.
 
 ## Security, layer by layer
@@ -137,16 +149,20 @@ Anything that changes the city (a traffic signal, a valve) goes through one tool
 | Layer | What stops a lie or a forged command | Shown by |
 |---|---|---|
 | Twin | One secret key per caller (Brain, Guardian, scenario runner, relay). A permission token on every actuator command, signature checked in signed mode. HMAC-signed envelopes on what the relay sends to the Guardian. | Token logs above. Key and token rules in [`twin/INTERFACE.md`](twin/INTERFACE.md). |
-| City Brain | Broker reachable over TLS only, one broker account per participant, an HMAC on every message. | [`brain/INTERFACE.md`](brain/INTERFACE.md), run logs of 7 December. |
-| Guardian | Signed verdicts, an API key on its REST side, containment of suspicious sensors. | [`guardian/INTERFACE.md`](guardian/INTERFACE.md). |
-
----
+| City Brain | Broker reachable over TLS only, one broker account per participant, an HMAC on every message. Every command approved by the Guardian before it reaches the Twin. | [`brain/INTERFACE.md`](brain/INTERFACE.md), [`guardian-gate-three-layers/`](brain/docs/test-runs/2026-12-11/guardian-gate-three-layers/). |
+| Guardian | Signed verdicts, an API key on its REST side, a check on every actuator call, containment of suspicious sensors. | [`guardian/INTERFACE.md`](guardian/INTERFACE.md). |
 
 ---
 
 ## Start
 
-**All three layers:** [`docker-compose.yml`](docker-compose.yml) starts the broker, Twin, Guardian, relay and Brain. It needs a first-time setup, listed at the top of that file, and has been run on Linux only.
+**All three layers:** [`docker-compose.yml`](docker-compose.yml) starts the broker, Twin, Guardian, relay and Brain, with the Guardian's approval before each command switched on. It needs a first-time setup, listed at the top of that file, and has been run on Linux only. Then, from the repo root:
+
+```bash
+docker compose --env-file twin/compose.env up --build
+```
+
+The Brain starts with its mock language model; with Ollama reachable on the host, remove `--mock-llm` from the Brain's command in that file (see [`brain/PROJECT.md`](brain/PROJECT.md)).
 
 **One layer alone**, with stand-ins for the others. The commands below come from each layer's own README.
 
@@ -182,7 +198,7 @@ cd guardian
 make install && make test && make demo
 ```
 
-**The two layers that have run together** (Twin with the Brain's bridge and the Brain's Guardian stand-in). Start the Twin first, in `twin/`, then:
+**Twin and Brain only** (the Brain's Guardian stand-in). Start the Twin first, in `twin/`, then:
 
 ```bash
 cd brain
@@ -239,13 +255,10 @@ Each team commits only inside its own folder, and CODEOWNERS enforces it. The ro
 
 ## Gaps we state up front
 
-1. The Guardian rejects a real traffic jam as faked data.
-2. In our three-layer runs the Brain recorded no incident, decision or action, and used a mock language model.
-3. Water sensors can be cut right after a scenario reset.
-4. The Twin's timeline did not show the real Guardian's verdicts, and the saved run log holds no Brain events.
-5. The relay forwards cameras, water level and flow only.
-6. The Twin ships unsigned by default, and the Brain needs it that way. The token format is the Twin layer's own design, not part of the challenge text.
-7. Starting the city takes several setup steps, on Linux.
+1. Power grid commands are not approved yet: the relay sends the Guardian no power readings to check them against.
+2. The Twin ships unsigned by default, and the Brain needs it that way. The token format is the Twin layer's own design, not part of the challenge text.
+3. The relay forwards cameras, water level and flow only.
+4. Starting the city takes several setup steps, on Linux.
 
 Each layer's own list of limits is in its Interface Card and in the report.
 
