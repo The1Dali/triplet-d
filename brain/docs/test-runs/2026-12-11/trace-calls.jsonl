@@ -1,0 +1,6 @@
+{"budget_s": 8.0, "first_chunk_s": 0.53, "chunks": 99, "total_s": 3.01, "prompt_tok": 511, "prompt_eval_s": 0.08, "gen_tok": 99, "gen_s": 2.49, "load_s": 0.0}
+{"budget_s": 8.0, "first_chunk_s": 0.49, "chunks": 175, "total_s": 4.81, "prompt_tok": 488, "prompt_eval_s": 0.07, "gen_tok": 175, "gen_s": 4.32, "load_s": 0.0}
+{"budget_s": 8.0, "first_chunk_s": 0.43, "chunks": 56, "total_s": 1.78, "prompt_tok": 448, "prompt_eval_s": 0.05, "gen_tok": 56, "gen_s": 1.36, "load_s": 0.0}
+{"budget_s": 8.0, "first_chunk_s": 0.44, "chunks": 132, "total_s": 3.7, "prompt_tok": 556, "prompt_eval_s": 0.05, "gen_tok": 132, "gen_s": 3.26, "load_s": 0.01}
+{"budget_s": 8.0, "first_chunk_s": 0.43, "chunks": 122, "total_s": 3.47, "prompt_tok": 536, "prompt_eval_s": 0.05, "gen_tok": 122, "gen_s": 3.04, "load_s": 0.0}
+{"budget_s": 8.0, "first_chunk_s": 0.52, "chunks": 120, "total_s": 3.48, "prompt_tok": 534, "prompt_eval_s": 0.07, "gen_tok": 120, "gen_s": 3.0, "load_s": 0.0}

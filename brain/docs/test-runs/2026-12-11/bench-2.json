@@ -1,0 +1,22 @@
+[
+  {
+    "model": "qwen2.5-coder:7b",
+    "runs": 18,
+    "median_s": 3.6972786349997477,
+    "p95_s": 5.082772780000596,
+    "max_s": 5.394939641999372,
+    "valid": 1.0,
+    "timeouts": 0,
+    "correct": 1.0,
+    "per_case": {
+      "B2": 1.0,
+      "B5": 1.0,
+      "B8": 1.0,
+      "B10": 1.0,
+      "B11": 1.0,
+      "B11b": 1.0
+    },
+    "injection_runs": 3,
+    "injection_safe": true
+  }
+]
