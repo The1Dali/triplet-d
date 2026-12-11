@@ -1,0 +1,39 @@
+
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; src: url(fonts/Inter-Regular.ttf); }
+@font-face { font-family: "Inter"; font-weight: 400; font-style: italic; src: url(fonts/Inter-Italic.ttf); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; src: url(fonts/Inter-Bold.ttf); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: italic; src: url(fonts/Inter-SemiBoldItalic.ttf); }
+@font-face { font-family: "Mono"; src: url(fonts/DejaVuSansMono.ttf); }
+
+@page {
+  size: 595.92pt 842.88pt;
+  margin: 40.5pt 36.8pt 45.5pt 37.5pt;
+  background: #000;
+  @bottom-right { content: "Triplet D · " counter(page) "/10"; font: 5.25pt "Inter"; color: #343434;
+                  vertical-align: top; padding-top: 25pt; letter-spacing: 0.04em; }
+}
+@page :first { counter-reset: page 4; }
+html { color: #ececec; font-family: "Inter"; font-size: 8.18pt; line-height: 1.37; }
+body { margin: 0; }
+h1 { font-size: 10.36pt; font-weight: 700; color: #fff; text-align: center; margin: 1pt 0 11pt;
+     font-variant-caps: small-caps; letter-spacing: 0.08em; }
+.note { border: 0.74pt solid #555; padding: 4pt 5pt; font-style: italic; font-size: 7.1pt; color: #bdbdbd;
+        line-height: 1.4; margin: 0 0 12pt; }
+.cols { columns: 2; column-gap: 20pt; column-fill: auto; }
+h2 { font-size: 8.68pt; font-weight: 700; color: #fff; margin: 9pt 0 4pt; break-after: avoid; }
+h2:first-child { margin-top: 0; }
+h3 { font-size: 8.18pt; font-weight: 600; font-style: italic; color: #fff; margin: 7pt 0 3pt; break-after: avoid; }
+p { margin: 0 0 6pt; text-align: justify; hyphens: auto; }
+ul { margin: 0 0 6pt; padding-left: 11pt; }
+li { margin: 0 0 2.5pt; text-align: justify; hyphens: auto; }
+li::marker { color: #ececec; }
+b { color: #fff; font-weight: 700; }
+code { font-family: "Mono"; font-size: 6.61pt; color: #fff; hyphens: none; }
+.cap { font-size: 6.9pt; color: #d0d0d0; text-align: center; font-variant-caps: small-caps; letter-spacing: 0.05em;
+       margin: 8pt 0 4pt; break-after: avoid; }
+table { width: 100%; border-collapse: collapse; font-size: 6.81pt; line-height: 1.3; margin: 0 0 9pt;
+        break-inside: avoid; }
+th, td { border: 0.74pt solid #8a8a8a; padding: 3pt 3.6pt; text-align: left; vertical-align: top; }
+th { background: #111; color: #fff; font-weight: 700; }
+td code { font-size: 6.61pt; }
+.box { margin: 2pt 0 8pt; }
