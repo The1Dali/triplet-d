@@ -314,7 +314,8 @@ def test_l5_jam_defers_when_neighbours_a_cycle_behind(harness: Harness) -> None:
     assert agreeing_sources == 0
 
 
-def test_l5_persistent_timestamp_lag_expires_after_two_target_cycles(harness: Harness) -> None:
+def test_l5_persistent_timestamp_lag_expires_after_two_received_cycles_even_with_sequence_gaps(
+        harness: Harness) -> None:
     calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
     jam = {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73}
     peers = (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07"))
@@ -322,14 +323,15 @@ def test_l5_persistent_timestamp_lag_expires_after_two_target_cycles(harness: Ha
         _seed(harness, sid, "traffic_camera", zone, calm, n=3)
 
     l5 = harness.g.pipeline.l5
-    for sequence, dt in ((4, 12), (5, 22)):
+    # A missing message or deliberate sequence skip still counts as a new observed target-camera cycle.
+    for sequence, dt in ((4, 12), (7, 22)):
         candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=sequence, dt=dt)
         results, _ = l5.check(candidate, claim_event=True)
         assert results[0].reason_code == "neighbour_corroboration_pending"
         for sid, zone in peers:
             _set_latest_traffic_reading(harness, sid, zone, calm, dt=dt, seq=sequence)
 
-    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=6, dt=32)
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=10, dt=32)
     results, _ = l5.check(candidate, claim_event=True)
     assert results[0].reason_code == "neighbour_corroboration_timeout"
     assert results[0].severity == "hard"
@@ -374,6 +376,63 @@ def test_l5_calm_target_does_not_defer_for_lagging_traffic_peers(harness: Harnes
     results, agree = harness.g.pipeline.l5.check(candidate, claim_event=False)
     assert results[0].reason_code == "no_neighbour_congestion_corroboration"
     assert results[0].severity == "strong" and agree == 0
+
+
+async def _push_three_lagging_traffic_cycles(
+        harness: Harness, envelope: Callable[..., dict[str, Any]],
+        baseline: dict[str, Any], target: dict[str, Any]) -> list[dict[str, Any]]:
+    _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2", baseline, n=3)
+    peers = (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07"))
+    calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
+    for sid, zone in peers:
+        _seed(harness, sid, "traffic_camera", zone, calm, n=3)
+
+    verdicts: list[dict[str, Any]] = []
+    elapsed = 0.0
+    for sequence, dt in ((4, 12), (5, 22), (6, 32)):
+        harness.clock.advance(dt - elapsed)
+        elapsed = float(dt)
+        verdicts.extend(await harness.push(envelope(
+            sensor_id="cam-trf-01", sensor_type="traffic_camera", zone_id="zone-dip-1-2",
+            value=target, seq=sequence, ts=T0 + timedelta(seconds=dt),
+        )))
+        if sequence < 6:
+            for sid, zone in peers:
+                _set_latest_traffic_reading(harness, sid, zone, calm, dt=dt, seq=sequence)
+    return verdicts
+
+
+async def test_slow_local_jam_timeout_is_untrusted_without_spoof_isolation(
+        harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
+    baseline = {"vehicle_count": 100, "avg_speed_kmh": 12.0, "congestion_score": 0.79}
+    slow_jam = {"vehicle_count": 101, "avg_speed_kmh": 11.9, "congestion_score": 0.81}
+
+    verdicts = await _push_three_lagging_traffic_cycles(harness, envelope, baseline, slow_jam)
+    final = verdicts[-1]
+
+    assert [v["status"] for v in verdicts] == ["suspect", "suspect", "untrusted"]
+    assert "neighbour_corroboration_timeout" in final["reasons"]
+    assert not harness.g.containment.is_isolated("cam-trf-01")
+    assert not any(signal.type == "spoofing" and signal.source == "cam-trf-01"
+                   for signal in harness.g.correlator.signals)
+    assert any(signal.type == "corroboration_fail" and signal.source == "cam-trf-01"
+               for signal in harness.g.correlator.signals)
+
+
+async def test_lone_spoof_is_untrusted_but_not_isolated_by_timeout_alone(
+        harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
+    baseline = {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}
+    spoof = {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.9}
+
+    verdicts = await _push_three_lagging_traffic_cycles(harness, envelope, baseline, spoof)
+    final = verdicts[-1]
+
+    assert [v["status"] for v in verdicts] == ["suspect", "suspect", "untrusted"]
+    assert "neighbour_corroboration_timeout" in final["reasons"]
+    assert "rate_of_change" not in final["reasons"]
+    assert not harness.g.containment.is_isolated("cam-trf-01")
+    assert not any(signal.type == "spoofing" and signal.source == "cam-trf-01"
+                   for signal in harness.g.correlator.signals)
 
 
 def test_l5_untrusted_or_stale_traffic_neighbors_cannot_corroborate(harness: Harness) -> None:

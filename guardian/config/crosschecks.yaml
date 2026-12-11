@@ -22,7 +22,7 @@ traffic_trend_sigma: 3
 # distinguishes a genuinely lagging sample from ordinary timestamp ordering.
 traffic_pending_min_lag_s: 5
 traffic_pending_window_s: 15
-traffic_pending_max_cycles: 2  # the third consecutive target-camera lag is a strong corroboration failure
+traffic_pending_max_cycles: 2  # third received lagging target reading hard-fails; gaps do not reset this counter
 # rules[<sensor_type>] or rules["emergency_call:<incident_type>"] -> list of sources.
 # A source sensor "agrees" when it is in the same event state (thresholds.events) as the target.
 # presence_only sources vote only when present (a second caller); absence is not disagreement.

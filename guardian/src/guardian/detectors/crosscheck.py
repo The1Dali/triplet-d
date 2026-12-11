@@ -79,12 +79,6 @@ class CrosscheckDetector:
         current = latest.value
         previous = baseline.value
         values = ("vehicle_count", "avg_speed_kmh", "congestion_score")
-        missing = [name for name in values if name not in fields]
-        if missing:
-            joined = ", ".join(missing)
-            raise ValueError(
-                f"traffic corroboration requires thresholds.fields.traffic_camera fields: {joined}"
-            )
         if any(not isinstance(current.get(name), int | float) or isinstance(current.get(name), bool)
                or not isinstance(previous.get(name), int | float) or isinstance(previous.get(name), bool)
                for name in values):
@@ -173,8 +167,6 @@ class CrosscheckDetector:
                          f"{summary}; traffic neighbor lag persisted for {cycle} consecutive target cycles")], agree_n
         else:
             self._traffic_pending_cycles.pop(r.sensor_id, None)
-        if r.sensor_type == "traffic_camera":
-            self._traffic_pending_cycles.pop(r.sensor_id, None)
         bad_keys = list(dict.fromkeys(k for k, _, a in votes if not a))
         return [fail(L5, "strong", f"no_{k}_corroboration", summary) for k in bad_keys], agree_n
 
@@ -186,7 +178,7 @@ class CrosscheckDetector:
             cycles = 1
         elif previous[0] == r.sequence_no:
             return previous[1]
-        elif previous[0] + 1 == r.sequence_no:
+        elif r.sequence_no > previous[0]:
             cycles = previous[1] + 1
         else:
             cycles = 1

@@ -13,8 +13,11 @@ from tests.unit.helpers import T0, reading
 
 def verdict(h: Harness, sensor: str = "wl-port-03", zone: str = "zone-07", status: Status = Status.untrusted,
             reasons: list[str] | None = None, l5: str | None = None, **kw: object) -> Verdict:
-    results = [LayerResult(layer="L5_corroboration", passed=l5 == "pass", severity="strong" if l5 == "fail" else "info",
-                           reason_code="corroborated" if l5 == "pass" else "no_x_corroboration")] if l5 else []
+    severity = {"fail": "strong", "hard": "hard", "pending": "low"}.get(l5 or "", "info")
+    reason = {"pass": "corroborated", "hard": "neighbour_corroboration_timeout",
+              "pending": "neighbour_corroboration_pending"}.get(l5 or "", "no_x_corroboration")
+    results = [LayerResult(layer="L5_corroboration", passed=l5 == "pass", severity=severity,
+                           reason_code=reason)] if l5 else []
     return Verdict(verdict_id=f"v-{sensor}", sensor_id=sensor, sequence_no=1, zone_id=zone, status=status,
                    trust_score=0.1, reasons=reasons or [], layer_results=results, ts=h.clock.now(),
                    expires_at=h.clock.now(), sensor_type="water_level", **kw)  # type: ignore[arg-type]
@@ -94,6 +97,31 @@ async def test_compromised_twin_and_attack_during_incident(harness: Harness) -> 
     out = c.observe_verdict(verdict(harness, "aq-res-01", "zone-08", reasons=["out_of_range"]))
     assert any(r.pattern == "attack_during_incident" for r in out)
     c.add(Signal(type="unrelated", ts=T0))
+
+
+async def test_hard_corroboration_failure_counts_toward_compromised_twin(harness: Harness) -> None:
+    c = harness.g.correlator
+    for zone in ("zone-03", "zone-07", "zone-08"):
+        out = c.observe_verdict(verdict(
+            harness, f"cam-{zone}", zone, Status.untrusted,
+            reasons=["neighbour_corroboration_timeout"], l5="hard",
+        ))
+
+    assert any(signal.type == "corroboration_fail" for signal in c.signals)
+    assert not any(signal.type == "corroboration_pass" for signal in c.signals)
+    assert any(response.pattern == "compromised_twin" for response in out)
+
+
+async def test_pending_corroboration_is_neither_a_citywide_pass_nor_fail(harness: Harness) -> None:
+    c = harness.g.correlator
+
+    responses = c.observe_verdict(verdict(
+        harness, "cam-pending", status=Status.suspect,
+        reasons=["neighbour_corroboration_pending"], l5="pending",
+    ))
+
+    assert responses == []
+    assert not any(signal.type in {"corroboration_fail", "corroboration_pass"} for signal in c.signals)
 
 
 async def test_execute_never_raises(harness: Harness) -> None:
