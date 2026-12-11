@@ -23,6 +23,10 @@ class TwinActuationRequest:
     targets: tuple[str, ...]
     params: dict[str, Any]
     preview_required: bool
+    guardian_action: str
+    guardian_params: dict[str, Any]
+    guardian_sensor_id: str
+    guardian_zone_id: str
 
 
 class TwinNameAdapter:
@@ -51,10 +55,14 @@ class TwinNameAdapter:
         parameters: Mapping[str, Any] | None = None,
     ) -> TwinActuationRequest:
         if actuator_id.startswith("unit-"):
-            raise TwinNameError("dispatch-unit targets need a separate Twin city mapping")
+            raise TwinNameError("dispatch-unit targets use unit_request")
         match = _BRAIN_ACTUATOR_ID.fullmatch(actuator_id)
         if match is None:
             raise TwinNameError(f"invalid Twin-derived Brain actuator id {actuator_id!r}")
+
+        target = self.names.targets.get(actuator_id)
+        if target is None:
+            raise TwinNameError(f"unknown Twin actuator {actuator_id!r}")
 
         route = self.names.actuators.get(match.group("suffix"))
         if route is None:
@@ -82,9 +90,44 @@ class TwinNameAdapter:
             else:
                 twin_params[key] = value
 
+        if route.twin_action == "set_signal_plan":
+            guardian_action = "set_signal"
+            guardian_params = dict(twin_params)
+        elif route.twin_action == "set_valve_position":
+            guardian_action = "set_valve_state"
+            position = twin_params.get("position", 0)
+            guardian_params = {"state": "open" if position else "closed", "position": position}
+        elif route.twin_action == "set_grid_switch":
+            guardian_action = "set_grid_state"
+            guardian_params = {"state": "disconnected" if twin_params.get("state") == "open" else "connected"}
+        else:
+            raise TwinNameError(f"unsupported Twin action {route.twin_action!r}")
+
         return TwinActuationRequest(
             action=route.twin_action,
             targets=(match.group("node").upper(),),
             params=twin_params,
             preview_required=route.preview_required,
+            guardian_action=guardian_action,
+            guardian_params=guardian_params,
+            guardian_sensor_id=target.guardian_sensor_id,
+            guardian_zone_id=target.zone_id,
         )
+
+    def unit_request(self, actuator_id: str, brain_action: str, parameters: Mapping[str, Any] | None = None) -> tuple[str, str]:
+        """Validate a Brain dispatch unit and return its Twin unit type and destination zone."""
+        match = re.fullmatch(r"unit-(?P<kind>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<number>[0-9]{2})", actuator_id)
+        if match is None:
+            raise TwinNameError(f"unknown dispatch unit {actuator_id!r}")
+        route = self.names.units.get(match.group("kind"))
+        if route is None or int(match.group("number")) > int(route.get("count", 0)):
+            raise TwinNameError(f"unknown dispatch unit {actuator_id!r}")
+        if brain_action != "dispatch":
+            raise TwinNameError(f"action {brain_action!r} is not mapped for {actuator_id!r}")
+        params = dict(parameters or {})
+        if set(params) - {"zone_id"}:
+            raise TwinNameError("unsupported dispatch parameters")
+        zone_id = params.get("zone_id")
+        if not isinstance(zone_id, str) or not zone_id:
+            raise TwinNameError("dispatch requires params.zone_id")
+        return str(route["twin_type"]), zone_id

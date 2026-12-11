@@ -86,7 +86,7 @@ class ActuatorCall(BaseModel):
 
 class Decision(BaseModel):
     call_id: str
-    decision: Literal["forwarded", "blocked"]
+    decision: Literal["approved", "forwarded", "blocked"]
     reasons: list[str] = Field(default_factory=list)
     twin_reply: dict[str, Any] | None = None
 

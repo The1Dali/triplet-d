@@ -192,9 +192,10 @@ label the camera as spoofing or isolate it: the verdict is untrusted and its
 corroboration failure is reported, but isolation requires separate spoofing evidence on that verdict (for example,
 `rate_of_change`). Earlier spoofing evidence from a pending round is not carried forward to the timeout round.
 
-### 4.3 Actuator call (Brain → Guardian → Twin)
+### 4.3 Actuator call (Brain ↔ Guardian; approved command to Twin)
 
-`POST /v1/actuator-calls`. The Brain never calls the Twin's actuators directly.
+`POST /v1/actuator-calls`. Legacy Guardian-native calls are forwarded by Guardian. Twin-bridge Brain calls are
+translated and checked here, then return `approved`; the Brain and its Twin bridge perform the actuation.
 
 ```json
 {
@@ -212,12 +213,14 @@ corroboration failure is reported, but isolation requires separate spoofing evid
 }
 ```
 
-Actions: `set_valve_state` (open/closed), `set_grid_state` (connected/disconnected), `set_signal` (green/red +
-`duration_s`), `dispatch_unit` (`unit_type` police/ambulance/fire, needs `incident_id`). Containment actions
+Actions: Guardian-native calls use `set_valve_state` (open/closed), `set_grid_state` (connected/disconnected),
+`set_signal` (green/red + `duration_s`) and `dispatch_unit` (`unit_type` police/ambulance/fire, needs
+`incident_id`). Twin bridge aliases use `normal`/`priority` for signals, `open`/`close` for valves, `normal`/`shed`
+for grid switches, and `dispatch` for configured units. Containment actions
 (`quarantine_device`, `isolate_sensor`, `clear_quarantine`) are reserved for the Guardian, which sends them with
 `requesting_layer: "guardian"` and `trust_ref: null`.
 
-The Guardian forwards the same JSON to the Twin at `POST /tools/{action}`. Twin reply:
+For legacy Guardian-native calls, Guardian forwards the call to the Twin at `POST /tools/{action}`. Twin reply:
 
 ```json
 {
@@ -226,6 +229,17 @@ The Guardian forwards the same JSON to the Twin at `POST /tools/{action}`. Twin 
     "state": "closed"
   },
   "reverts_at": null
+}
+```
+
+For an approved Twin bridge alias, Guardian returns without forwarding:
+
+```json
+{
+  "call_id": "brain-tpwdvf-000004",
+  "decision": "approved",
+  "reasons": [],
+  "twin_reply": null
 }
 ```
 
@@ -246,10 +260,23 @@ Guardian answer to the Brain (always `200`; blocked calls never reach the Twin):
 }
 ```
 
+For the Twin bridge naming contract, the 14 current Twin actuator IDs are enumerated in
+`config/twin_names.yaml` with their Guardian zone and checker sensor. For example, `trf-06-signal` with action
+`priority` requires trusted `cam-trf-06` evidence in `zone-dip-2-3`. Guardian returns `decision: approved` with
+`twin_reply: null` and does not forward the request. Brain dispatch calls use a configured `unit-*` ID, action
+`dispatch`, a destination `params.zone_id`, a trusted verdict in that exact zone and a required `incident_id`.
+The Brain/bridge executes an approved call. The current Twin relay does not send power readings to Guardian, so
+grid target checks fail closed with `sensor_not_found` until the relay provides the configured `pm-*` sensors.
+
+Approval decisions use the same authorization, containment, zone capability, rate-limit and duplicate-dispatch
+checks as forwarded calls. The name map is configuration for the current Twin-derived Brain metadata; update it
+when the Twin city changes. A mapped actuator is accepted only when its configured Guardian sensor is known.
+
 Block reasons: `trust_ref_missing`, `trust_ref_unknown`, `trust_ref_not_trusted`, `trust_ref_expired`,
-`trust_ref_zone_mismatch`, `sensor_isolated`, `device_quarantined`, `caller_quarantined`, `actuator_unreliable`,
-`unknown_actuator`, `containment_reserved`, `safety_hospital_grid`, `duplicate_dispatch`, `incident_id_missing`,
-`no_switchable_grid`, `no_road_access`, `rate_limited`, `twin_unreachable`. Warnings on forwarded calls:
+`trust_ref_zone_mismatch`, `trust_ref_sensor_mismatch`, `actuator_zone_mismatch`, `sensor_isolated`,
+`device_quarantined`, `caller_quarantined`, `actuator_unreliable`, `unknown_actuator`, `unknown_zone`,
+`sensor_not_found`, `containment_reserved`, `safety_hospital_grid`, `duplicate_dispatch`, `incident_id_missing`, `no_switchable_grid`,
+`no_road_access`, `rate_limited`, `twin_unreachable`, `schema_invalid`. Warnings on forwarded calls:
 `odd_hour_action`, `twin_rejected`, `reply_contradicts_order`.
 
 `duplicate_dispatch`: by default two dispatches are the same when the incident, station, unit type, mode, zone and
@@ -257,29 +284,27 @@ target all match. A repeated call is blocked; a second unit of another type, or 
 or in another mode, is not. Stricter options: `safety.duplicate_dispatch_per: unit_type` (one unit of each type per
 incident) or `incident` (one unit per incident) in `config/policies.yaml`.
 
-After forwarding, the effect verifier checks the physical effect with an **independent** sensor
+After a legacy forwarded call, the effect verifier checks the physical effect with an **independent** sensor
 (`config/policies.yaml`), e.g. valve closed → flow drops ≥ 80 % within 30 s. Failures (`no_effect`, `wrong_effect`,
 `partial_effect`, `late_effect`, `reply_contradicts_order`, `unauthorised_effect`, `reverted_early`) raise an
 `actuator_failure` alert telling the Brain to use a backup, and the actuator is flagged unreliable. If the verify
 sensor is itself untrusted, the outcome is `unknown` and the actuator is not accused.
 
-#### Twin-name adapter status
+#### Twin-name adapter and approval route
 
-`config/twin_names.yaml` and `guardian.adapters.twin_names.TwinNameAdapter` prepare translations for the current
-Twin-derived naming:
+`config/twin_names.yaml` and `guardian.adapters.twin_names.TwinNameAdapter` translate the current Twin-derived naming:
 
 - Twin device IDs such as `TRF-01.avg_speed` map to Guardian relay IDs such as `cam-trf-01`; `WAT-01.water_level`
   and `WAT-01.flow_rate` map to `wl-wat-01` and `fm-wat-01`.
 - Brain metadata actuator IDs such as `trf-01-signal`, with Brain actions such as `priority`, map to Twin
   `actuate` arguments (`set_signal_plan`, target `TRF-01`, plan `favor_main_road`). Valve and grid aliases are
-  mapped in the same config. Dispatch-unit targets need a separate Twin city/destination mapping and are not
-  covered by this adapter.
+  mapped in the same config. Dispatch-unit IDs are mapped separately to their Twin unit types and destination zones.
 
-This adapter is preparatory and is not wired into the live command route. On current `main`, the Brain publishes
-`brain/cmd/{target_id}` for the Twin bridge, which calls the Twin directly with its stand-in token. Naming
-translation alone does not authorize a command or stop that bypass. The Brain/bridge route must call Guardian and
-provide a trusted `trust_ref`; the Guardian-to-Twin token/forwarding contract must also be enabled before this
-adapter can be used for live actuator calls. Keep the mappings aligned with `brain/config/twin-bridge.yaml` and
+The Brain gate calls `/v1/actuator-calls` before sending its command. For these Brain aliases the Guardian checks
+the mapped sensor's trusted verdict, zone, containment state, capability and rate limits, and returns `approved`
+without forwarding. The Brain/bridge then performs the Twin call with its own token. Dispatch-unit IDs and
+`dispatch` calls are mapped separately; each requires a known unit type, destination zone and `incident_id`.
+Keep the mappings aligned with `brain/config/twin-bridge.yaml`, `brain/config/guardian-bridge.yaml` and
 `twin/config/relay.yaml`.
 
 ### 4.4 Security alert (Guardian → Brain, timeline)

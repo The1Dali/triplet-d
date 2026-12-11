@@ -4,9 +4,10 @@ The Guardian is the trust layer of the TSYP14 *City Brain Convergence* triplet. 
 (sensors, actuators) and the **City Brain** (decisions) and answers one question: **"Is this data telling the
 truth?"** Each sensor reading passes six layers of evidence: authenticity, freshness, range/unit, semantic
 plausibility, dynamics, corroboration and liveness. The result is a signed verdict
-(`trusted | suspect | untrusted | unknown`) with a score and the reasons. Actuator calls from the Brain go through the
-Guardian, which checks their `trust_ref` and safety policies and then verifies the physical effect with independent
-sensors. A threat correlator spots attack patterns across readings (replay, coordinated spoofing, call floods,
+(`trusted | suspect | untrusted | unknown`) with a score and the reasons. Brain calls through the Twin naming gate
+are checked against their `trust_ref` and safety policies before Guardian returns approval; the Brain then performs
+the Twin call. Legacy Guardian-native calls are forwarded and checked for physical effect with independent sensors.
+A threat correlator spots attack patterns across readings (replay, coordinated spoofing, call floods,
 command injection, compromised Twin…) and raises zone threat levels. Containment isolates sensors, quarantines devices
 and callers, rolls back to the last-known-good value, and releases with hysteresis. Every step is written to a JSONL
 audit log (R2) and streamed to a timeline WebSocket (R3).
@@ -120,6 +121,7 @@ file and field named) and secrets are in `.env`:
 | `crosschecks.yaml` | which sensors corroborate which, zone adjacency, window, minimum sources |
 | `city_model.yaml` | zones and their features (water body, buildings, `fire_possible`, hospital, …) |
 | `policies.yaml` | actuator registry + independent verify sensors, expected effects (tiny DSL), safety invariants, rate limits, containment caps |
+| `twin_names.yaml` | Twin-derived Brain actuator/unit aliases, the current actuator inventory, zones and checker sensors |
 | `attack_patterns.yaml` | threat signatures, windows, thresholds, threat-level hysteresis |
 | `baselines/` | exported hour-of-day baseline snapshots (gitignored) |
 
