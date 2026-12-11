@@ -187,8 +187,11 @@ async def test_pipeline_keeps_isolated_spoof_untrusted_despite_distant_jams(
     calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
     distant_jam = {"vehicle_count": 120, "avg_speed_kmh": 8.0, "congestion_score": 0.9}
     _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2", target_baseline, n=3)
+    # Neighbours are reporting on time (same sequence as the spoofed reading) and stay calm: a genuine,
+    # decidable disagreement, not a cycle-behind lag, so the lone spoof is untrusted now, not merely suspect.
     for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
         _seed(harness, sid, "traffic_camera", zone, calm, n=3)
+        _set_latest_traffic_reading(harness, sid, zone, calm, dt=11)
     for i, zone in enumerate(("zone-03", "zone-08", "zone-07", "zone-dip-1-2"), 1):
         _seed(harness, f"cam-far-{i:02d}", "traffic_camera", zone, distant_jam, n=3)
 
@@ -199,6 +202,28 @@ async def test_pipeline_keeps_isolated_spoof_untrusted_despite_distant_jams(
 
     assert verdict["status"] == "untrusted"
     assert "no_neighbour_congestion_corroboration" in verdict["reasons"]
+
+
+async def test_pipeline_defers_jam_to_suspect_when_neighbours_a_cycle_behind(
+        harness: Harness, envelope: Callable[..., dict[str, Any]]) -> None:
+    # Real jam, cameras all on a ~10 s cadence: the target's jam reading is judged before its road
+    # neighbours' same-sequence readings land, so they are still one cycle behind and show no rise yet.
+    # The verdict cannot be decided, so it defers to suspect (not untrusted) and the Brain corroborates.
+    target_baseline = {"vehicle_count": 31, "avg_speed_kmh": 45.3, "congestion_score": 0.147}
+    calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
+    jam = {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73}
+    _seed(harness, "cam-trf-01", "traffic_camera", "zone-dip-1-2", target_baseline, n=3)
+    for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
+        _seed(harness, sid, "traffic_camera", zone, calm, n=3)  # latest at seq 3, a cycle behind
+
+    verdict = (await harness.push(envelope(
+        sensor_id="cam-trf-01", sensor_type="traffic_camera", zone_id="zone-dip-1-2",
+        value=jam, seq=4, ts=T0 + timedelta(seconds=12),
+    )))[0]
+
+    assert verdict["status"] == "suspect"
+    assert "neighbour_corroboration_pending" in verdict["reasons"]
+    assert "no_neighbour_congestion_corroboration" not in verdict["reasons"]
 
 
 def test_l5_distant_jams_do_not_corroborate_an_isolated_camera(harness: Harness) -> None:
@@ -213,6 +238,22 @@ def test_l5_distant_jams_do_not_corroborate_an_isolated_camera(harness: Harness)
     results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
 
     assert results[0].reason_code == "no_neighbour_congestion_corroboration"
+    assert agreeing_sources == 0
+
+
+def test_l5_jam_defers_when_neighbours_a_cycle_behind(harness: Harness) -> None:
+    calm = {"vehicle_count": 35, "avg_speed_kmh": 45.0, "congestion_score": 0.15}
+    jam = {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73}
+    # Both neighbours report on cadence but are one sequence behind (seq 3) and still calm: their rise
+    # has not landed yet, so corroboration is not decidable and the result is pending, not a strong fail.
+    for sid, zone in (("cam-trf-07", "zone-dip-1-2"), ("cam-trf-04", "zone-07")):
+        _seed(harness, sid, "traffic_camera", zone, calm, n=3)
+
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=4, dt=12)
+    results, agreeing_sources = harness.g.pipeline.l5.check(candidate, claim_event=True)
+
+    assert results[0].reason_code == "neighbour_corroboration_pending"
+    assert results[0].severity == "low"
     assert agreeing_sources == 0
 
 

@@ -216,6 +216,9 @@ class Crosschecks(_M):
     traffic_camera_neighbors: dict[str, list[str]] = Field(default_factory=dict)
     traffic_trend_window_s: float = Field(default=30, gt=0)
     traffic_trend_sigma: float = Field(default=3, gt=0)
+    # A disagreeing traffic neighbour one cycle behind whose last reading is within this window is
+    # "pending": its same-sequence reading is imminent, so the jam verdict is deferred (suspect) not failed.
+    traffic_pending_window_s: float = Field(default=15, gt=0)
     rules: dict[str, list[CrossSource]] = Field(default_factory=dict)
 
 

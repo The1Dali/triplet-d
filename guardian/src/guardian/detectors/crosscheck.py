@@ -97,6 +97,9 @@ class CrosscheckDetector:
         zones = {r.zone_id, *self.cc.adjacency.get(r.zone_id, [])}
         rules = self.cc.rules.get(self.rule_key(r), [])
         votes: list[tuple[str, str, bool]] = []  # (key, voter, agrees)
+        # Traffic peers that disagree only because their latest reading is a cycle behind this one (an older
+        # sequence number) yet still recent, so the coordinated rise cannot have reached them yet but will.
+        pending: set[str] = set()
         for src in rules:
             if src.sensor_type == "emergency_call":
                 if r.sensor_type != "emergency_call":
@@ -125,7 +128,12 @@ class CrosscheckDetector:
                     event = event or self._traffic_trend(s)
                 if src.presence_only and not event:
                     continue
-                votes.append((src.key, s.sensor_id, event == claim_event))
+                agrees = event == claim_event
+                if (not agrees and r.sensor_type == "traffic_camera" and src.sensor_type == "traffic_camera"
+                        and s.latest_reading.sequence_no < r.sequence_no
+                        and (r.ts - s.latest_reading.ts).total_seconds() <= self.cc.traffic_pending_window_s):
+                    pending.add(s.sensor_id)
+                votes.append((src.key, s.sensor_id, agrees))
         # one voice per independent voter (a sensor may serve several keys): majority of its own votes
         voters: dict[str, list[bool]] = {}
         for _, who, agrees in votes:
@@ -140,5 +148,14 @@ class CrosscheckDetector:
             return [ok(L5, summary, reason="corroborated")], agree_n
         if agree_n == disagree_n:
             return [fail(L5, "low", "corroboration_inconclusive", summary)], agree_n
+        # Traffic jam deferral: if every disagreeing peer is merely a cycle behind (its same-sequence
+        # reading has not arrived yet), corroboration is not decidable yet. Return a weak (suspect) signal
+        # instead of a strong fail, so the Brain can corroborate with linked nodes once their readings land.
+        # A peer that is caught up and still disagrees stays a strong fail (a spoof on one camera alone).
+        disagreeing = [who for who, vs in voters.items() if sum(vs) * 2 <= len(vs)]
+        if (r.sensor_type == "traffic_camera" and r.sensor_id in self.cc.traffic_camera_neighbors
+                and disagreeing and all(who in pending for who in disagreeing)):
+            return [fail(L5, "low", "neighbour_corroboration_pending",
+                         f"{summary}; neighbour cameras a cycle behind, awaiting same-sequence readings")], agree_n
         bad_keys = list(dict.fromkeys(k for k, _, a in votes if not a))
         return [fail(L5, "strong", f"no_{k}_corroboration", summary) for k in bad_keys], agree_n
