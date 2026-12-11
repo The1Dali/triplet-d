@@ -1,0 +1,29 @@
+# Preparatory name adapter for the Twin-derived Brain metadata identifiers.
+# Keep these routes aligned with brain/config/twin-bridge.yaml.
+sensors:
+  avg_speed: cam
+  vehicle_count: cam
+  congestion_index: cam
+  water_level: wl
+  flow_rate: fm
+
+# Keyed by the suffix in the Brain actuator ID (for example, trf-01-signal).
+actuators:
+  signal:
+    twin_action: set_signal_plan
+    preview_required: false
+    actions:
+      normal: {plan: normal}
+      priority: {plan: favor_main_road}
+  valve:
+    twin_action: set_valve_position
+    preview_required: true
+    actions:
+      open: {position: "{opening_pct}"}
+      close: {position: 0}
+  grid:
+    twin_action: set_grid_switch
+    preview_required: true
+    actions:
+      normal: {state: closed}
+      shed: {state: open}

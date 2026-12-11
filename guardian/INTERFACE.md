@@ -263,6 +263,25 @@ After forwarding, the effect verifier checks the physical effect with an **indep
 `actuator_failure` alert telling the Brain to use a backup, and the actuator is flagged unreliable. If the verify
 sensor is itself untrusted, the outcome is `unknown` and the actuator is not accused.
 
+#### Twin-name adapter status
+
+`config/twin_names.yaml` and `guardian.adapters.twin_names.TwinNameAdapter` prepare translations for the current
+Twin-derived naming:
+
+- Twin device IDs such as `TRF-01.avg_speed` map to Guardian relay IDs such as `cam-trf-01`; `WAT-01.water_level`
+  and `WAT-01.flow_rate` map to `wl-wat-01` and `fm-wat-01`.
+- Brain metadata actuator IDs such as `trf-01-signal`, with Brain actions such as `priority`, map to Twin
+  `actuate` arguments (`set_signal_plan`, target `TRF-01`, plan `favor_main_road`). Valve and grid aliases are
+  mapped in the same config. Dispatch-unit targets need a separate Twin city/destination mapping and are not
+  covered by this adapter.
+
+This adapter is preparatory and is not wired into the live command route. On current `main`, the Brain publishes
+`brain/cmd/{target_id}` for the Twin bridge, which calls the Twin directly with its stand-in token. Naming
+translation alone does not authorize a command or stop that bypass. The Brain/bridge route must call Guardian and
+provide a trusted `trust_ref`; the Guardian-to-Twin token/forwarding contract must also be enabled before this
+adapter can be used for live actuator calls. Keep the mappings aligned with `brain/config/twin-bridge.yaml` and
+`twin/config/relay.yaml`.
+
 ### 4.4 Security alert (Guardian → Brain, timeline)
 
 On `WS /v1/ws/verdicts` as `{"type": "alert", "alert": {...}}` and `GET /v1/alerts?since=<iso>`.

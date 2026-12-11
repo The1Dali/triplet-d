@@ -290,6 +290,17 @@ class ContainmentCfg(_M):
     backoff_factor: float = 2
 
 
+class TwinActuatorNames(_M):
+    twin_action: str
+    preview_required: bool = False
+    actions: dict[str, dict[str, Any]]
+
+
+class TwinNames(_M):
+    sensors: dict[str, str]
+    actuators: dict[str, TwinActuatorNames]
+
+
 class Policies(_M):
     actuators: dict[str, ActuatorSpec]
     expectations: dict[str, dict[str, Expectation]] = Field(default_factory=dict)
@@ -374,6 +385,7 @@ class GuardianConfig(BaseModel):
     city: CityModel
     policies: Policies
     attacks: AttackPatterns
+    twin_names: TwinNames
     config_dir: Path
 
     @model_validator(mode="after")
@@ -407,6 +419,7 @@ FILES = {
     "city": "city_model.yaml",
     "policies": "policies.yaml",
     "attacks": "attack_patterns.yaml",
+    "twin_names": "twin_names.yaml",
 }
 
 
