@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import operator
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from guardian.config import Condition, Crosschecks, Thresholds
@@ -39,6 +39,7 @@ class CrosscheckDetector:
     def __init__(self, state: StateStore, t: Thresholds, cc: Crosschecks,
                  is_contained: Callable[[str], bool]) -> None:
         self.state, self.t, self.cc, self.is_contained = state, t, cc, is_contained
+        self._traffic_pending_cycles: dict[str, tuple[int, int]] = {}
 
     def in_event(self, sensor_type: str, value: dict[str, Any], prev: dict[str, Any] | None) -> bool:
         return any(condition_holds(c, value, prev) for c in self.t.events.get(sensor_type, []))
@@ -57,16 +58,48 @@ class CrosscheckDetector:
         v = s.latest_verdict
         if s.stale or v is None or s.latest_reading is None or self.is_contained(s.sensor_id):
             return False
+        if v.sequence_no != s.latest_reading.sequence_no:
+            return False
         if abs((ts - s.latest_reading.ts).total_seconds()) > self.cc.corroboration_window_s:
             return False
         # trusted, or self-consistent and merely awaiting corroboration itself (avoids event deadlock)
         return v.status == Status.trusted or (v.self_consistent and v.status != Status.untrusted)
+
+    def _traffic_trend(self, s: SensorState) -> bool:
+        latest = s.latest_reading
+        if latest is None:
+            return False
+        start = latest.ts - timedelta(seconds=self.cc.traffic_trend_window_s)
+        baseline = next((entry for entry in s.history
+                         if entry.status == Status.trusted and start <= entry.ts < latest.ts), None)
+        if baseline is None:
+            return False
+
+        fields = self.t.fields.get("traffic_camera", {})
+        current = latest.value
+        previous = baseline.value
+        values = ("vehicle_count", "avg_speed_kmh", "congestion_score")
+        if any(not isinstance(current.get(name), int | float) or isinstance(current.get(name), bool)
+               or not isinstance(previous.get(name), int | float) or isinstance(previous.get(name), bool)
+               for name in values):
+            return False
+        sigma = self.cc.traffic_trend_sigma
+        return (
+            current["vehicle_count"] - previous["vehicle_count"]
+            >= fields["vehicle_count"].noise_floor * sigma
+            and previous["avg_speed_kmh"] - current["avg_speed_kmh"]
+            >= fields["avg_speed_kmh"].noise_floor * sigma
+            and current["congestion_score"] - previous["congestion_score"]
+            >= fields["congestion_score"].noise_floor * sigma
+        )
 
     def check(self, r: Reading, claim_event: bool) -> tuple[list[LayerResult], int]:
         """Returns results and the number of distinct agreeing sources."""
         zones = {r.zone_id, *self.cc.adjacency.get(r.zone_id, [])}
         rules = self.cc.rules.get(self.rule_key(r), [])
         votes: list[tuple[str, str, bool]] = []  # (key, voter, agrees)
+        # Recent traffic-camera readings may precede the target's event timestamp while the peer reports next.
+        pending: set[str] = set()
         for src in rules:
             if src.sensor_type == "emergency_call":
                 if r.sensor_type != "emergency_call":
@@ -78,15 +111,31 @@ class CrosscheckDetector:
                                 and abs((r.ts - ts).total_seconds()) <= self.cc.corroboration_window_s):
                             votes.append((src.key, f"caller:{other}", True))
                 continue
-            for s in self.state.in_zones(zones, src.sensor_type):
+            if (r.sensor_type == "traffic_camera" and src.sensor_type == "traffic_camera"
+                    and r.sensor_id in self.cc.traffic_camera_neighbors):
+                peers = self.cc.traffic_camera_neighbors[r.sensor_id]
+                sources = [s for peer in dict.fromkeys(peers)
+                           if (s := self.state.get(peer)) is not None and s.sensor_type == src.sensor_type]
+            else:
+                sources = self.state.in_zones(zones, src.sensor_type)
+            for s in sources:
                 if s.sensor_id == r.sensor_id or not self._source_ok(s, r.ts):
                     continue
                 assert s.latest_reading is not None
                 prev = s.history[-2].value if len(s.history) >= 2 else None
                 event = self.in_event(s.sensor_type, s.latest_reading.value, prev)
+                if r.sensor_type == "traffic_camera" and src.sensor_type == "traffic_camera":
+                    event = event or self._traffic_trend(s)
                 if src.presence_only and not event:
                     continue
-                votes.append((src.key, s.sensor_id, event == claim_event))
+                agrees = event == claim_event
+                timestamp_lag = (r.ts - s.latest_reading.ts).total_seconds()
+                if (claim_event and not agrees and r.sensor_type == "traffic_camera"
+                        and src.sensor_type == "traffic_camera"
+                        and self.cc.traffic_pending_min_lag_s <= timestamp_lag
+                        <= self.cc.traffic_pending_window_s):
+                    pending.add(s.sensor_id)
+                votes.append((src.key, s.sensor_id, agrees))
         # one voice per independent voter (a sensor may serve several keys): majority of its own votes
         voters: dict[str, list[bool]] = {}
         for _, who, agrees in votes:
@@ -95,11 +144,43 @@ class CrosscheckDetector:
         disagree_n = len(voters) - agree_n
         summary = f"{agree_n} agree / {disagree_n} disagree of {len(voters)} independent sources"
         if len(voters) < self.cc.min_sources:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
             return [fail(L5, "low", "insufficient_corroboration",
                          f"{summary}; need {self.cc.min_sources} trusted independent sources")], agree_n
         if agree_n > disagree_n:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
             return [ok(L5, summary, reason="corroborated")], agree_n
         if agree_n == disagree_n:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
             return [fail(L5, "low", "corroboration_inconclusive", summary)], agree_n
+        # Defer only while every disagreeing road peer has a recent earlier-timestamp sample. A caught-up
+        # disagreeing peer remains a strong fail.
+        disagreeing = [who for who, vs in voters.items() if sum(vs) * 2 <= len(vs)]
+        if (r.sensor_type == "traffic_camera" and r.sensor_id in self.cc.traffic_camera_neighbors
+                and disagreeing and all(who in pending for who in disagreeing)):
+            cycle = self._pending_traffic_cycle(r)
+            if cycle <= self.cc.traffic_pending_max_cycles:
+                return [fail(L5, "low", "neighbour_corroboration_pending",
+                             f"{summary}; recent neighbor samples lag the target (cycle {cycle}/"
+                             f"{self.cc.traffic_pending_max_cycles})")], agree_n
+            return [fail(L5, "hard", "neighbour_corroboration_timeout",
+                         f"{summary}; traffic neighbor lag persisted for {cycle} consecutive target cycles")], agree_n
+        else:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
         bad_keys = list(dict.fromkeys(k for k, _, a in votes if not a))
         return [fail(L5, "strong", f"no_{k}_corroboration", summary) for k in bad_keys], agree_n
+
+    def _pending_traffic_cycle(self, r: Reading) -> int:
+        if r.sequence_reset:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
+        previous = self._traffic_pending_cycles.get(r.sensor_id)
+        if previous is None:
+            cycles = 1
+        elif previous[0] == r.sequence_no:
+            return previous[1]
+        elif r.sequence_no > previous[0]:
+            cycles = previous[1] + 1
+        else:
+            cycles = 1
+        self._traffic_pending_cycles[r.sensor_id] = (r.sequence_no, cycles)
+        return cycles

@@ -181,6 +181,17 @@ gets `422` with the error model. A well-formed reading with a bad HMAC gets an `
 
 A verdict is valid until `expires_at` (TTL 30 s). Use its `verdict_id` as `trust_ref` in actuator calls.
 
+For configured traffic-camera road neighbors, a disagreeing sample 5–15 s older than the target is pending.
+Guardian may defer for two consecutive target-camera readings; a third consecutive pending result is a hard
+failure and returns `untrusted`. The pending counter is in memory and resets when Guardian restarts. At the
+Twin's observed ~10.2 s camera cadence this timeout is about 20 s after the first pending reading; the Brain's
+12 s wait can expire first, in which case it must take no action. This timing and the synchronized Twin timestamp
+assumption still need confirmation in a joint run. Any new increasing target sequence counts as a received cycle,
+even when sequence numbers are skipped; a Guardian restart resets the in-memory counter. A timeout alone does not
+label the camera as spoofing or isolate it: the verdict is untrusted and its
+corroboration failure is reported, but isolation requires separate spoofing evidence on that verdict (for example,
+`rate_of_change`). Earlier spoofing evidence from a pending round is not carried forward to the timeout round.
+
 ### 4.3 Actuator call (Brain → Guardian → Twin)
 
 `POST /v1/actuator-calls`. The Brain never calls the Twin's actuators directly.

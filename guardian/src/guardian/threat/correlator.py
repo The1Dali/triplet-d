@@ -191,9 +191,11 @@ class Correlator:
             if v.sensor_type != "emergency_call" and (corro_fail or reasons & SPOOF_REASONS) and \
                     not reasons & {"replay", "hmac_invalid", "timestamp_skew"}:
                 sigs.append(Signal(type="spoofing", evidence=ev, **base))
-        if any(lr.layer == "L5_corroboration" for lr in v.layer_results):
-            failed = any(lr.layer == "L5_corroboration" and lr.severity == "strong" for lr in v.layer_results)
-            sigs.append(Signal(type="corroboration_fail" if failed else "corroboration_pass", evidence=ev, **base))
+        l5_results = [lr for lr in v.layer_results if lr.layer == "L5_corroboration"]
+        if any(not lr.passed and lr.severity in {"strong", "hard"} for lr in l5_results):
+            sigs.append(Signal(type="corroboration_fail", evidence=ev, **base))
+        elif any(lr.passed for lr in l5_results):
+            sigs.append(Signal(type="corroboration_pass", evidence=ev, **base))
         if v.status == Status.trusted and v.corroborated and v.notable:
             sigs.append(Signal(type="real_incident", evidence=ev, **base))
         out: list[Response] = []
