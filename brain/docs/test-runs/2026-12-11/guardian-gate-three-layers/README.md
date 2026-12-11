@@ -14,6 +14,8 @@ passwords are in these files (checked against every secret value).
 | `a2-fake-reading-gate-off` | off | forged WAT-01 = 180 cm | **caught by the Guardian, cut; the Brain did nothing** |
 | `b1-jam-guardian-approves` | **on**, Guardian from PR 45 (`399beb3`) | real jam | **all 4 commands approved by the Guardian, carried out by the Twin, 3 effects confirmed** |
 | `b2-fake-reading-and-blocked-call` | on, PR 45 | forged WAT-01, then a dispatch backed by it | **cut; the dispatch is blocked, nothing reaches the Twin** |
+| `c1-main-jam-real-model` | **on by default**, `main` after #45, #49, #50 | real jam, real language model | **the model decided all 4 incidents in time; the Guardian approved all 5 commands; the Twin carried them out** |
+| `c2-main-fake-reading-and-blocked-call` | on, `main` | forged WAT-01, then a dispatch backed by it | **cut; the dispatch is blocked, nothing reaches the Twin** |
 
 ## Run A: gate off (the Brain sends commands as before)
 
@@ -53,9 +55,22 @@ Brain would have made had it believed that flood was sent to the Guardian as the
 trust_ref = the forged sensor's verdict): **blocked** (`trust_ref_not_trusted`, `trust_ref_expired`,
 `sensor_isolated`), and the Twin's log shows no action.
 
+## Run C: `main` after pull requests 45, 49 and 50, the real language model
+
+The merged `main`, the Guardian gate on by default (`config/overlays/real-guardian`), `qwen2.5-coder:7b` on a Colab
+T4 (12 of 12 benchmark answers correct just before, median 3.8 s).
+
+| Command | Decided by | Guardian | Twin | Effect |
+|---|---|---|---|---|
+| `trf-06-signal` priority | the model (4.5 s) | **approved** | `set_signal_plan` TRF-06 committed | 24.4 -> 27.4 km/h |
+| `sh-05-signal` priority | the model (4.8 s) | **approved** | `set_signal_plan` SH-05 committed | 7.3 -> 10.4 km/h |
+| `unit-police-01` dispatch centre | the model (same decision) | **approved** | `dispatch` EMG-05 committed | not measured |
+| `unit-police-02` dispatch north-hills | the model (2.9 s) | **approved** | `dispatch` EMG-05 committed | not measured |
+| `trf-05-signal` priority | the model (2.6 s) | **approved** | `set_signal_plan` TRF-05 committed | 35.4 -> 38.7 km/h |
+
+Forged reading: `wl-wat-01` cut, no Brain command. The dispatch backed by it, sent to the Guardian as the Brain:
+**blocked** (`trust_ref_not_trusted`, `trust_ref_expired`, `sensor_isolated`), no Twin action.
+
 ## What is still missing
 
-- Pull request 45 merged, and this branch merged on the Brain side.
-- Grid calls stay blocked (`sensor_not_found`): the relay sends no power readings for the Guardian's `pm-` sensors
-  (noted by the Guardian team).
-- A rerun of run B with the real language model when the Colab machine is back.
+- Grid calls stay blocked (`sensor_not_found`): the relay sends no power readings for the Guardian's `pm-` sensors.
