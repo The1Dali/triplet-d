@@ -169,6 +169,8 @@ class CrosscheckDetector:
                 return [fail(L5, "low", "neighbour_corroboration_pending",
                              f"{summary}; recent neighbor samples lag the target (cycle {cycle}/"
                              f"{self.cc.traffic_pending_max_cycles})")], agree_n
+            return [fail(L5, "hard", "neighbour_corroboration_timeout",
+                         f"{summary}; traffic neighbor lag persisted for {cycle} consecutive target cycles")], agree_n
         else:
             self._traffic_pending_cycles.pop(r.sensor_id, None)
         if r.sensor_type == "traffic_camera":

@@ -331,8 +331,9 @@ def test_l5_persistent_timestamp_lag_expires_after_two_target_cycles(harness: Ha
 
     candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=6, dt=32)
     results, _ = l5.check(candidate, claim_event=True)
-    assert results[0].reason_code == "no_neighbour_congestion_corroboration"
-    assert results[0].severity == "strong"
+    assert results[0].reason_code == "neighbour_corroboration_timeout"
+    assert results[0].severity == "hard"
+    assert harness.g.pipeline.scorer.score(results).status == Status.untrusted
 
 
 def test_l5_old_traffic_neighbor_is_not_pending(harness: Harness) -> None:
@@ -352,9 +353,12 @@ def test_l5_caught_up_disagreement_prevents_traffic_deferral(harness: Harness) -
     jam = {"vehicle_count": 104, "avg_speed_kmh": 15.1, "congestion_score": 0.73}
     _seed(harness, "cam-trf-07", "traffic_camera", "zone-dip-1-2", calm, n=3)
     _seed(harness, "cam-trf-04", "traffic_camera", "zone-07", calm, n=3)
-    _set_latest_traffic_reading(harness, "cam-trf-04", "zone-07", calm, dt=30)
+    pending_peer = harness.g.state.get("cam-trf-07")
+    assert pending_peer is not None and pending_peer.latest_reading is not None
+    _set_latest_traffic_reading(harness, "cam-trf-04", "zone-07", calm, dt=12)
 
-    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=4, dt=30)
+    candidate = reading("cam-trf-01", "traffic_camera", "zone-dip-1-2", jam, seq=4, dt=12)
+    assert (candidate.ts - pending_peer.latest_reading.ts).total_seconds() == 10
     results, agree = harness.g.pipeline.l5.check(candidate, claim_event=True)
     assert results[0].reason_code == "no_neighbour_congestion_corroboration"
     assert results[0].severity == "strong" and agree == 0
