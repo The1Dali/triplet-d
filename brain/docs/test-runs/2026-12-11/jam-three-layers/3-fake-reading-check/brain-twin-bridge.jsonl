@@ -1,0 +1,2 @@
+{"ts": "2026-12-11T15:21:25.654Z", "level": "WARNING", "module": "twin-bridge", "event": "twin_restart_seen", "run_id": "run-42-004", "tick": 0, "last_tick": 66}
+{"ts": "2026-12-11T15:21:25.654Z", "level": "WARNING", "module": "twin-bridge", "event": "twin_offline", "reason": "twin restarted"}

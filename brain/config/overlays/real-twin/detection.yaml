@@ -19,3 +19,8 @@ sensor:
     frac: 0.5                 # 50 % below the city median
 combine:
   cap_z_only: 0.45            # one unusual sensor below its alert level cannot open an incident alone (< open 0.5)
+# The real Twin has no rush hour, and its real jam spreads from one node to linked nodes in up to 4 of its 6 zones
+# (SH-05 -> SH-06, TRF-02, TRF-06, TRF-08). With the default share (0.5) that spread was taken for a city-wide pattern
+# and the jam never opened (live run 2026-12-11 15:12, three layers). City-wide now needs 5 of 6 zones.
+citywide:
+  fraction: 0.8

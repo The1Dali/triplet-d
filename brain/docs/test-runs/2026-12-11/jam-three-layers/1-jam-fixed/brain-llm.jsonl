@@ -1,0 +1,4 @@
+{"ts": "2026-12-11T15:19:22.202Z", "level": "INFO", "module": "brain-llm", "event": "llm_proposal", "incident_id": "inc-0001", "proposal_id": "llm-000004", "dropped": [], "latency_s": 0.0}
+{"ts": "2026-12-11T15:19:25.413Z", "level": "WARNING", "module": "brain-llm", "event": "llm_invalid_output", "incident_id": "inc-0002", "errors": ["no_actions"]}
+{"ts": "2026-12-11T15:19:30.422Z", "level": "WARNING", "module": "brain-llm", "event": "llm_invalid_output", "incident_id": "inc-0002", "errors": ["no_actions"]}
+{"ts": "2026-12-11T15:19:30.464Z", "level": "INFO", "module": "brain-llm", "event": "llm_proposal", "incident_id": "inc-0003", "proposal_id": "llm-000008", "dropped": [], "latency_s": 0.0}

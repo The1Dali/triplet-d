@@ -15,6 +15,8 @@
 #                                  scoring.yaml `units` for busy units and pre-emption
 #   max           at most this many devices from one template (default: all for actuators, 1 for units)
 #   min_severity  only from this severity up (low < medium < high < critical)
+#   only_if_none  a target type: use this template only when no earlier template of that type gave an
+#                 action (a fallback, e.g. police for a jam in a zone with no usable traffic signal)
 
 # Units have no `actions` list in twin/meta: what they accept (mock Twin: dispatch, recall).
 unit_actions: [dispatch, recall]
@@ -39,5 +41,9 @@ incidents:
     - {target: police,         action: dispatch, params: {zone_id: "{zone_id}"}, select: nearest_free, min_severity: high}
   traffic_jam:
     - {target: traffic_signal, action: priority, select: in_zone}
+    # Real Twin: north_hills (TRF-02, TRF-08) has traffic nodes but no signal; a quarantined signal also counts.
+    # One police unit for a high jam there (scoring.yaml units.max_per_incident: traffic_jam high = 1).
+    - {target: police,         action: dispatch, params: {zone_id: "{zone_id}"}, select: nearest_free,
+       min_severity: high, only_if_none: traffic_signal}
   power_problem:
     - {target: power_grid,     action: shed,     select: controls_zone}

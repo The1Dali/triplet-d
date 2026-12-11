@@ -1,0 +1,8 @@
+{"ts": "2026-12-11T15:21:25.035Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2871, "rejected": 0, "msgs_per_s": 95.7, "avg_ms": 0.117, "replay_cache": 5466}
+{"ts": "2026-12-11T15:21:25.655Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "offline", "reason": null}
+{"ts": "2026-12-11T15:21:25.657Z", "level": "WARNING", "module": "input", "event": "layer_status", "layer": "twin", "status": "online", "reason": "readings again"}
+{"ts": "2026-12-11T15:21:25.663Z", "level": "INFO", "module": "input", "event": "city_description_loaded", "correlation_id": "tb1797002155-000037", "summary": "city description: 6 zones, 93 sensors, 14 actuators, 6 units"}
+{"ts": "2026-12-11T15:21:30.747Z", "level": "WARNING", "module": "input", "event": "guardian_alert", "alert_id": "alert-e67d524059", "type": "spoofing", "zone_id": "industrial", "threat_level": "under_attack", "devices": ["wat-01-water-level"], "correlation_id": "gbr-1797002154-002397"}
+{"ts": "2026-12-11T15:21:31.834Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "wat-01-water-level", "state": "quarantined", "reason": "isolation: spoofing", "correlation_id": "gbr-1797002154-002409"}
+{"ts": "2026-12-11T15:21:55.042Z", "level": "INFO", "module": "input", "event": "input_stats", "accepted": 2887, "rejected": 0, "msgs_per_s": 96.2, "avg_ms": 0.112, "replay_cache": 3103}
+{"ts": "2026-12-11T15:22:11.926Z", "level": "INFO", "module": "input", "event": "quarantine_changed", "device_id": "sh-01-water-level", "state": "released", "reason": "released by Guardian", "correlation_id": "gbr-1797002154-002678"}
