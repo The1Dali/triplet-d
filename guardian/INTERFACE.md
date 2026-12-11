@@ -184,9 +184,11 @@ A verdict is valid until `expires_at` (TTL 30 s). Use its `verdict_id` as `trust
 For a rate-flagged traffic-camera reading, the Guardian may first publish `suspect` with
 `awaiting_neighbor_readings` while configured road neighbors catch up. This is non-blocking: if at least
 `min_sources` eligible neighbor readings with timestamps at or after the target reading arrive within the
-configured pending window (1 s by default), the Guardian publishes a new verdict for the same reading. If they
-do not, the reading remains `suspect`; consumers should use the latest streamed verdict and never act on the
-provisional one.
+configured pending window (1 s by default), the Guardian publishes a new verdict for the same reading. The
+provisional verdict does not trigger correlation or containment; those side effects run once, for the final
+verdict. If neighbors do not corroborate before expiry, the Guardian finalizes the original failed corroboration
+as `untrusted` and runs the normal spoofing containment path. The background Guardian tick sweeps expired
+entries.
 
 ### 4.3 Actuator call (Brain → Guardian → Twin)
 

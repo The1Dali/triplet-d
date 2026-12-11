@@ -101,8 +101,9 @@ class Guardian:
 
     # ---------- background work
     async def tick(self) -> None:
-        """One pass of periodic work: liveness, effect verification, threat hysteresis."""
+        """One pass of periodic work: pending verdicts, liveness, effect verification, threat hysteresis."""
         try:
+            await self.pipeline.expire_pending_traffic()
             for s in self.liveness.tick():
                 self.audit.emit("system", f"sensor {s.sensor_id} stale (no reading in 2x interval)",
                                 sensor_id=s.sensor_id, zone_id=s.zone_id, data={"kind": "sensor_stale"})

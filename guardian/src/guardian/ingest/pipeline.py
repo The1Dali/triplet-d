@@ -37,7 +37,9 @@ EVENT_CLAIMS = {"rate_of_change", "zscore_outlier", "baseline_deviation"}
 class PendingTrafficVerdict:
     reading: Reading
     results: list[LayerResult]
+    fallback_results: list[LayerResult]
     threat: ThreatLevel
+    prev: dict[str, Any] | None
     claim_event: bool
     notable: bool
     expires_at: datetime
@@ -126,6 +128,7 @@ class Pipeline:
         claim = notable or any(not r.passed and r.reason_code in EVENT_CLAIMS for r in dyn)
         agree = 0
         pending_traffic = False
+        fallback_results: list[LayerResult] = []
         tight = threat.rank >= ThreatLevel.elevated.rank
         # an in-flight actuator order explains the change: weather-type corroboration would contradict it
         if "corroboration" in checks and not explained and (notable or dyn_flag or tight):
@@ -139,14 +142,17 @@ class Pipeline:
             )
             if pending_traffic:
                 agree = 0
+                fallback_results = r5
             else:
                 results += r5
         return await self._finish(reading, results, threat, accepted=True, prev=prev, agree=agree, notable=notable,
-                                  pending_traffic=pending_traffic, claim_event=claim)
+                                  pending_traffic=pending_traffic, claim_event=claim,
+                                  fallback_results=fallback_results)
 
     async def _finish(self, reading: Reading, results: list[LayerResult], threat: ThreatLevel, *,
                       accepted: bool, prev: dict[str, Any] | None = None, agree: int = 0,
-                      notable: bool = False, pending_traffic: bool = False, claim_event: bool = False) -> Verdict:
+                      notable: bool = False, pending_traffic: bool = False, claim_event: bool = False,
+                      fallback_results: list[LayerResult] | None = None) -> Verdict:
         sc = self.scorer.score(results, threat, agree)
         status, score, reasons = sc.status, sc.score, list(sc.reasons)
         raw_status = sc.status
@@ -167,6 +173,14 @@ class Pipeline:
             reasons=reasons, results=results, threat=threat, sensor_type=reading.sensor_type,
             zone_id=reading.zone_id, raw_status=raw_status, self_consistent=sc.self_consistent and accepted,
             corroborated=sc.corroborated, corroborating_sources=agree, notable=notable, value=reading.value)
+        if accepted and pending_traffic:
+            v.action_taken = None
+            self.engine.publish(v, reading)
+            self._track_pending_traffic(reading, results, fallback_results or [], threat, prev,
+                                        claim_event, notable)
+            await self._reevaluate_pending_traffic(reading.sensor_id)
+            return v
+
         responses = self.correlator.observe_verdict(v)
         v.action_taken = self.correlator.planned_action(responses) or (
             "throttle" if "call_flood" in reasons else None)
@@ -176,26 +190,21 @@ class Pipeline:
             await self.containment.on_verdict(v)
             if v.self_consistent or "rate_of_change" in v.reasons:
                 await self.verifier.observe_reading(reading, prev)
-            self._track_pending_traffic(reading, results, threat, claim_event, notable, pending_traffic)
             await self._reevaluate_pending_traffic(reading.sensor_id)
         return v
 
-    def _track_pending_traffic(self, reading: Reading, results: list[LayerResult], threat: ThreatLevel,
-                               claim_event: bool, notable: bool, pending_traffic: bool) -> None:
-        now = self.clock.now()
-        for sensor_id, pending in list(self._pending_traffic.items()):
-            if pending.expires_at <= now:
-                del self._pending_traffic[sensor_id]
-        if not pending_traffic:
-            self._pending_traffic.pop(reading.sensor_id, None)
-            return
+    def _track_pending_traffic(self, reading: Reading, results: list[LayerResult],
+                               fallback_results: list[LayerResult], threat: ThreatLevel,
+                               prev: dict[str, Any] | None, claim_event: bool, notable: bool) -> None:
         self._pending_traffic[reading.sensor_id] = PendingTrafficVerdict(
             reading=reading,
             results=[result for result in results if result.layer != L5],
+            fallback_results=fallback_results,
             threat=threat,
+            prev=prev,
             claim_event=claim_event,
             notable=notable,
-            expires_at=now + timedelta(seconds=self.cfg.crosschecks.traffic_neighbor_pending_s),
+            expires_at=self.clock.now() + timedelta(seconds=self.cfg.crosschecks.traffic_neighbor_pending_s),
         )
 
     async def _reevaluate_pending_traffic(self, peer_id: str) -> None:
@@ -203,6 +212,7 @@ class Pipeline:
         for sensor_id, pending in list(self._pending_traffic.items()):
             if pending.expires_at <= now:
                 del self._pending_traffic[sensor_id]
+                await self._revise_pending_traffic(pending, expired=True)
                 continue
             if peer_id not in self.l5.traffic_neighbor_ids(sensor_id):
                 continue
@@ -218,8 +228,29 @@ class Pipeline:
             del self._pending_traffic[sensor_id]
             await self._revise_pending_traffic(pending)
 
-    async def _revise_pending_traffic(self, pending: PendingTrafficVerdict) -> None:
-        l5_results, agree = self.l5.check(pending.reading, pending.claim_event)
+    async def expire_pending_traffic(self) -> None:
+        """Finalize pending traffic readings whose neighbor grace period has elapsed."""
+        now = self.clock.now()
+        expired = [(sensor_id, pending) for sensor_id, pending in self._pending_traffic.items()
+                   if pending.expires_at <= now]
+        for sensor_id, pending in expired:
+            del self._pending_traffic[sensor_id]
+            await self._revise_pending_traffic(pending, expired=True)
+
+    async def _revise_pending_traffic(self, pending: PendingTrafficVerdict, *, expired: bool = False) -> None:
+        if expired:
+            l5_results, agree = pending.fallback_results, 0
+            if not any(result.layer == L5 and result.passed for result in l5_results):
+                l5_results = [
+                    *l5_results,
+                    LayerResult(
+                        layer=L5, passed=False, severity="strong",
+                        reason_code="no_neighbour_congestion_corroboration",
+                        detail="road neighbors did not provide timely corroboration",
+                    ),
+                ]
+        else:
+            l5_results, agree = self.l5.check(pending.reading, pending.claim_event)
         results = [*pending.results, *l5_results]
         sc = self.scorer.score(results, pending.threat, agree)
         status, score, reasons = sc.status, sc.score, list(sc.reasons)
@@ -240,6 +271,8 @@ class Pipeline:
         self.engine.publish(v, pending.reading, revise_reading=True)
         await self.correlator.execute(responses)
         await self.containment.on_verdict(v)
+        if v.self_consistent or "rate_of_change" in v.reasons:
+            await self.verifier.observe_reading(pending.reading, pending.prev)
 
     # ---------- Brain-facing verdict requests
     def request_verdict(self, sensor_id: str, sequence_no: int | None = None) -> Verdict:
