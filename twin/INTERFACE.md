@@ -1,4 +1,4 @@
-# Twin: Interface Card (v16, 10 Dec 2026)
+# Twin: Interface Card (v17, 11 Dec 2026)
 
 The Twin is the simulated city: it sends readings and receives actuator commands. **Tested with: Python 3.12.14 and `mcp` 2.3.0.**
 
@@ -7,6 +7,7 @@ The Twin is the simulated city: it sends readings and receives actuator commands
 * `Authorization: Bearer <key>` per caller: `city_brain`, `guardian`, hidden `scenario`, optional `relay` when `TWIN_KEY_RELAY` is set. Keys live in the Twin's `.env`, never in the repo: `TWIN_KEY_CITY_BRAIN`, `TWIN_KEY_GUARDIAN`, `TWIN_KEY_SCENARIO`.
 * Time: each reading has a UTC `timestamp` (RFC 3339, milliseconds) and `tick`; default start 5 Oct 2026, or `TWIN_CLOCK_START=now` for tick 0 at launch, one tick per real second.
 * Addresses live in `config/twin.yaml`, `config/relay.yaml` and `config/brainlink.yaml`, not code.
+* Reaching it from another machine: it listens on `127.0.0.1` only (`server.host` in `config/twin.yaml`), and it answers HTTP 421 to any Host name except localhost unless `TWIN_MCP_ALLOWED_HOSTS` lists it (comma separated, e.g. `twin:*`).
 
 ## What it receives (tools)
 **Tools.** `get_capabilities` (any; identity, allowed tools); `list_nodes`, `get_city_graph`, `get_nearest_nodes` (Brain, Guardian); `get_readings`, `get_clock`, `list_actions` (Brain, Guardian, relay; readings, run/tick, actions and caps); `preview_action`, `actuate` (Brain, relay; dry run, then token-gated commit); `isolate_sensor`, `quarantine_device` (Guardian, relay; `device_ids` and optional `reason`), `release_device` (Guardian, relay; `device_ids`), `rollback_reading` (Guardian; `reading_ids`), `get_containment_state`, `get_quarantine_lane` (Guardian; containment); `run_scenario` (scenario key; `fake_reading`, `stuck_sensor`, `replay_exact`, `real_jam`, `list`, `stop`, `reset`).
