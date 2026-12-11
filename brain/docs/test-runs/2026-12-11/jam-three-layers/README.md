@@ -66,9 +66,10 @@ sent nothing. The fix does not weaken this case.
 
 ## Seen on the Guardian's side (not changed here)
 
-At the Twin reset of run 2 (15:20:18, 15 min after the previous reset) the Guardian judged every sensor `untrusted`
+At the Twin reset of run 2 (15:20:18, 80 s after the previous reset at 15:18:58) the Guardian judged every sensor `untrusted`
 for one reading (`replay`, score 0.0, 28 sensors) and cut `wl-sh-01` (`rate_of_change`), which stayed isolated into
-run 3. The Brain ignored these verdicts and acted only on the trusted ones that followed.
+run 3. The Brain ignored these verdicts and acted only on the trusted ones that followed. The reset of run 1, the first
+after a fresh start, gave no such verdicts (one untrusted verdict in the run: the jammed camera).
 
 ## Not covered
 
