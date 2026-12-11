@@ -39,6 +39,7 @@ class CrosscheckDetector:
     def __init__(self, state: StateStore, t: Thresholds, cc: Crosschecks,
                  is_contained: Callable[[str], bool]) -> None:
         self.state, self.t, self.cc, self.is_contained = state, t, cc, is_contained
+        self._traffic_pending_cycles: dict[str, tuple[int, int]] = {}
 
     def in_event(self, sensor_type: str, value: dict[str, Any], prev: dict[str, Any] | None) -> bool:
         return any(condition_holds(c, value, prev) for c in self.t.events.get(sensor_type, []))
@@ -78,6 +79,12 @@ class CrosscheckDetector:
         current = latest.value
         previous = baseline.value
         values = ("vehicle_count", "avg_speed_kmh", "congestion_score")
+        missing = [name for name in values if name not in fields]
+        if missing:
+            joined = ", ".join(missing)
+            raise ValueError(
+                f"traffic corroboration requires thresholds.fields.traffic_camera fields: {joined}"
+            )
         if any(not isinstance(current.get(name), int | float) or isinstance(current.get(name), bool)
                or not isinstance(previous.get(name), int | float) or isinstance(previous.get(name), bool)
                for name in values):
@@ -97,8 +104,7 @@ class CrosscheckDetector:
         zones = {r.zone_id, *self.cc.adjacency.get(r.zone_id, [])}
         rules = self.cc.rules.get(self.rule_key(r), [])
         votes: list[tuple[str, str, bool]] = []  # (key, voter, agrees)
-        # Traffic peers that disagree only because their latest reading is a cycle behind this one (an older
-        # sequence number) yet still recent, so the coordinated rise cannot have reached them yet but will.
+        # Recent traffic-camera readings may precede the target's event timestamp while the peer reports next.
         pending: set[str] = set()
         for src in rules:
             if src.sensor_type == "emergency_call":
@@ -129,9 +135,11 @@ class CrosscheckDetector:
                 if src.presence_only and not event:
                     continue
                 agrees = event == claim_event
-                if (not agrees and r.sensor_type == "traffic_camera" and src.sensor_type == "traffic_camera"
-                        and s.latest_reading.sequence_no < r.sequence_no
-                        and (r.ts - s.latest_reading.ts).total_seconds() <= self.cc.traffic_pending_window_s):
+                timestamp_lag = (r.ts - s.latest_reading.ts).total_seconds()
+                if (claim_event and not agrees and r.sensor_type == "traffic_camera"
+                        and src.sensor_type == "traffic_camera"
+                        and self.cc.traffic_pending_min_lag_s <= timestamp_lag
+                        <= self.cc.traffic_pending_window_s):
                     pending.add(s.sensor_id)
                 votes.append((src.key, s.sensor_id, agrees))
         # one voice per independent voter (a sensor may serve several keys): majority of its own votes
@@ -142,20 +150,43 @@ class CrosscheckDetector:
         disagree_n = len(voters) - agree_n
         summary = f"{agree_n} agree / {disagree_n} disagree of {len(voters)} independent sources"
         if len(voters) < self.cc.min_sources:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
             return [fail(L5, "low", "insufficient_corroboration",
                          f"{summary}; need {self.cc.min_sources} trusted independent sources")], agree_n
         if agree_n > disagree_n:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
             return [ok(L5, summary, reason="corroborated")], agree_n
         if agree_n == disagree_n:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
             return [fail(L5, "low", "corroboration_inconclusive", summary)], agree_n
-        # Traffic jam deferral: if every disagreeing peer is merely a cycle behind (its same-sequence
-        # reading has not arrived yet), corroboration is not decidable yet. Return a weak (suspect) signal
-        # instead of a strong fail, so the Brain can corroborate with linked nodes once their readings land.
-        # A peer that is caught up and still disagrees stays a strong fail (a spoof on one camera alone).
+        # Defer only while every disagreeing road peer has a recent earlier-timestamp sample. A caught-up
+        # disagreeing peer remains a strong fail.
         disagreeing = [who for who, vs in voters.items() if sum(vs) * 2 <= len(vs)]
         if (r.sensor_type == "traffic_camera" and r.sensor_id in self.cc.traffic_camera_neighbors
                 and disagreeing and all(who in pending for who in disagreeing)):
-            return [fail(L5, "low", "neighbour_corroboration_pending",
-                         f"{summary}; neighbour cameras a cycle behind, awaiting same-sequence readings")], agree_n
+            cycle = self._pending_traffic_cycle(r)
+            if cycle <= self.cc.traffic_pending_max_cycles:
+                return [fail(L5, "low", "neighbour_corroboration_pending",
+                             f"{summary}; recent neighbor samples lag the target (cycle {cycle}/"
+                             f"{self.cc.traffic_pending_max_cycles})")], agree_n
+        else:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
+        if r.sensor_type == "traffic_camera":
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
         bad_keys = list(dict.fromkeys(k for k, _, a in votes if not a))
         return [fail(L5, "strong", f"no_{k}_corroboration", summary) for k in bad_keys], agree_n
+
+    def _pending_traffic_cycle(self, r: Reading) -> int:
+        if r.sequence_reset:
+            self._traffic_pending_cycles.pop(r.sensor_id, None)
+        previous = self._traffic_pending_cycles.get(r.sensor_id)
+        if previous is None:
+            cycles = 1
+        elif previous[0] == r.sequence_no:
+            return previous[1]
+        elif previous[0] + 1 == r.sequence_no:
+            cycles = previous[1] + 1
+        else:
+            cycles = 1
+        self._traffic_pending_cycles[r.sensor_id] = (r.sequence_no, cycles)
+        return cycles

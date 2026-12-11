@@ -216,9 +216,10 @@ class Crosschecks(_M):
     traffic_camera_neighbors: dict[str, list[str]] = Field(default_factory=dict)
     traffic_trend_window_s: float = Field(default=30, gt=0)
     traffic_trend_sigma: float = Field(default=3, gt=0)
-    # A disagreeing traffic neighbour one cycle behind whose last reading is within this window is
-    # "pending": its same-sequence reading is imminent, so the jam verdict is deferred (suspect) not failed.
+    # Traffic camera sequence numbers are per sensor; this window uses the Twin's comparable reading timestamps.
+    traffic_pending_min_lag_s: float = Field(default=5, gt=0)
     traffic_pending_window_s: float = Field(default=15, gt=0)
+    traffic_pending_max_cycles: int = Field(default=2, gt=0)
     rules: dict[str, list[CrossSource]] = Field(default_factory=dict)
 
 
@@ -388,6 +389,13 @@ class GuardianConfig(BaseModel):
         for t in [*self.thresholds.fields, *self.thresholds.events]:
             if t not in self.sensors.sensor_types:
                 raise ValueError(f"thresholds references unknown sensor_type {t!r}")
+        traffic_fields = self.thresholds.fields.get("traffic_camera", {})
+        for field_name in ("vehicle_count", "avg_speed_kmh", "congestion_score"):
+            field_limits = traffic_fields.get(field_name)
+            if field_limits is None or "noise_floor" not in field_limits.model_fields_set:
+                raise ValueError(
+                    f"thresholds.fields.traffic_camera.{field_name}.noise_floor is required for traffic corroboration"
+                )
         return self
 
 

@@ -18,7 +18,11 @@ traffic_camera_neighbors:
   cam-sh-05: [cam-sh-06, cam-trf-02, cam-trf-06, cam-trf-08]
 traffic_trend_window_s: 30
 traffic_trend_sigma: 3
-traffic_pending_window_s: 15   # neighbour this long behind is "a cycle late" (defer), longer is offline (fail)
+# The relay's sequence numbers count per sensor; timestamps must share a clock. Half a camera cadence
+# distinguishes a genuinely lagging sample from ordinary timestamp ordering.
+traffic_pending_min_lag_s: 5
+traffic_pending_window_s: 15
+traffic_pending_max_cycles: 2  # the third consecutive target-camera lag is a strong corroboration failure
 # rules[<sensor_type>] or rules["emergency_call:<incident_type>"] -> list of sources.
 # A source sensor "agrees" when it is in the same event state (thresholds.events) as the target.
 # presence_only sources vote only when present (a second caller); absence is not disagreement.
