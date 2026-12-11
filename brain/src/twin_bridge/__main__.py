@@ -19,6 +19,7 @@ from mcp.client.streamable_http import streamable_http_client
 from src.common import config
 from src.common.mqtt import BrainMqtt
 
+from .gate import GuardianUnreachable
 from .service import BridgeService, TwinCallError
 
 
@@ -129,6 +130,29 @@ def _cause(e: BaseException) -> str:
     return f"{type(e).__name__}: {e}"[:300]
 
 
+def guardian_poster(cfg: dict[str, Any]):
+    """The Guardian gate's HTTP: an async post(path, body) -> (status, JSON body). Unreachable -> GuardianUnreachable."""
+    gcfg = cfg.get("guardian_gate") or {}
+    bcfg = config.load("guardian-bridge")["guardian"]
+    url = (os.environ.get("GUARDIAN_URL") or gcfg.get("url") or bcfg["url"]).rstrip("/")
+    key = os.environ.get("GUARDIAN_BRAIN_API_KEY") or config.read_secret(gcfg.get("api_key_file") or bcfg.get("api_key_file"))
+    if not key:
+        sys.exit("guardian_gate is on but the Guardian's BRAIN_API_KEY is missing (env GUARDIAN_BRAIN_API_KEY)")
+    timeout = float(gcfg.get("timeout_s", 3))
+
+    async def post(path: str, body: dict[str, Any]) -> tuple[int, Any]:
+        try:
+            async with httpx2.AsyncClient(timeout=timeout) as http:
+                r = await http.post(url + path, json=body, headers={"X-API-Key": key})
+        except httpx2.HTTPError as e:
+            raise GuardianUnreachable(f"{type(e).__name__}") from e
+        try:
+            return r.status_code, r.json()
+        except ValueError:
+            return r.status_code, None
+    return post
+
+
 async def _commands(twin: TwinSession, service: BridgeService, pending: asyncio.Queue) -> None:
     while True:
         cmd, req = await pending.get()
@@ -142,6 +166,8 @@ def main() -> None:
                      ("TWIN_BRIDGE_PUBLISH_CALLS", "publish_calls")):
         if os.environ.get(env):
             cfg[key] = os.environ[env]
+    if os.environ.get("TWIN_BRIDGE_GUARDIAN_GATE"):
+        cfg["guardian_gate"] = {**(cfg.get("guardian_gate") or {}), "enabled": os.environ["TWIN_BRIDGE_GUARDIAN_GATE"]}
     security = config.load("security")
     text = config.read_secret(security["hmac_keys"]["twin"])
     if not text:
@@ -159,6 +185,9 @@ def main() -> None:
     log = EventLogger("twin-bridge", lcfg.get("file"))
     service = BridgeService(publish, key=text.encode("utf-8"),
                             guardian_key=gtext.encode("utf-8") if gtext else None, cfg=cfg, logger=log)
+    if service.gate is not None:
+        service.guardian_post = guardian_poster(cfg)
+        log.info("guardian_gate_on", note="every command asks POST /v1/actuator-calls first")
 
     loop = asyncio.new_event_loop()
     stop = asyncio.Event()

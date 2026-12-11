@@ -112,6 +112,19 @@ actuators:
       normal: {state: closed}
       shed:   {state: open}
 
+# Guardian gate (src/twin_bridge/gate.py): before each command, ask the real Guardian (POST /v1/actuator-calls,
+# guardian/INTERFACE.md 4.3) with the Brain's own names and a fresh trust_ref (POST /v1/verdicts/request on the
+# sensors behind the decision, trusted first, then the target node's own sensors). approved -> carried out here as
+# without the gate; forwarded -> the Guardian did it, acked from its twin_reply; blocked, refused request or no answer
+# -> acked rejected, nothing reaches the Twin. Off by default: only with the real Guardian and its name adapter.
+# Address and key: the guardian bridge's (config/guardian-bridge.yaml, env GUARDIAN_URL, GUARDIAN_BRAIN_API_KEY).
+guardian_gate:
+  enabled: false                      # env TWIN_BRIDGE_GUARDIAN_GATE=true wins
+  timeout_s: 3
+  max_trust_lookups: 3                # verdict requests per command, at most
+  approve_decisions: [approved]       # the Guardian allows it and leaves it to the bridge
+  forward_decisions: [forwarded]      # the Guardian carried it out itself
+
 # Units. The Twin has no unit ids: a dispatch centre (action `dispatch`) sends N units of a type to a node.
 # The bridge declares `count` Brain units per type at the dispatch centre and turns a Brain `dispatch`
 # (parameters.zone_id) into Twin `dispatch` {unit_type, destination: a node of that zone, units: 1}.
