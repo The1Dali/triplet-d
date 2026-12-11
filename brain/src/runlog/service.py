@@ -97,6 +97,25 @@ class RunLog:
                 f.write(json.dumps(line, separators=(",", ":"), ensure_ascii=False) + "\n")
             return event_id
 
+    def write_events(self, stamp: dict[str, Any], events: list[Event]) -> list[str]:
+        """Write one outcome's events with their causes, so the Twin's dashboard draws the arrows:
+        a decision points at the readings behind it (the dashboard accepts a reading_id in `caused_by` and finds the
+        Twin's reading event itself), and an escalation points at the refused decision written just before it."""
+        ids: list[str] = []
+        last_decision: str | None = None
+        for event_type, data in events:
+            if event_type == "decision":
+                caused_by = [r for r in data.get("reading_ids") or [] if isinstance(r, str)]
+            elif event_type == "escalation" and last_decision:
+                caused_by = [last_decision]
+            else:
+                caused_by = []
+            eid = self.write(stamp, event_type, data, caused_by)
+            if event_type == "decision":
+                last_decision = eid
+            ids.append(eid)
+        return ids
+
     def handle(self, topic_kind: str, msg: dict[str, Any]) -> list[Event]:
         if topic_kind == "incident":
             self.on_incident(msg)
