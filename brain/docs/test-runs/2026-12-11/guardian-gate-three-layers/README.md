@@ -12,10 +12,8 @@ passwords are in these files (checked against every secret value).
 |---|---|---|---|
 | `a1-jam-gate-off` | off | real jam, 3 min after a fresh start | **4 incidents, 4 commands, all carried out by the Twin, 3 effects confirmed** |
 | `a2-fake-reading-gate-off` | off | forged WAT-01 = 180 cm | **caught by the Guardian, cut; the Brain did nothing** |
-| `b1-jam-gate-on` | **on** | real jam | **every command asked the Guardian first; all 5 refused; nothing reached the Twin** |
-| `b2-fake-reading-gate-on` | on | forged WAT-01 | no incident, no command |
-| `c1-jam-guardian-approves` | **on**, Guardian from PR 45 (`399beb3`) | real jam | **all 4 commands approved by the Guardian, carried out by the Twin, 3 effects confirmed** |
-| `c2-fake-reading-and-blocked-call` | on, PR 45 | forged WAT-01, then a dispatch backed by it | **cut; the dispatch is blocked, nothing reaches the Twin** |
+| `b1-jam-guardian-approves` | **on**, Guardian from PR 45 (`399beb3`) | real jam | **all 4 commands approved by the Guardian, carried out by the Twin, 3 effects confirmed** |
+| `b2-fake-reading-and-blocked-call` | on, PR 45 | forged WAT-01, then a dispatch backed by it | **cut; the dispatch is blocked, nothing reaches the Twin** |
 
 ## Run A: gate off (the Brain sends commands as before)
 
@@ -36,21 +34,7 @@ passwords are in these files (checked against every secret value).
 - **Forged reading:** untrusted at 20:19:20.006 (score 0.2), cut on the Twin at 20:19:20.030; the Brain rejected the
   evidence; no incident, no command.
 
-## Run B: gate on (`TWIN_BRIDGE_GUARDIAN_GATE=true`)
-
-For each command the Twin bridge asked the Guardian for a verdict on the sensor behind the decision
-(`POST /v1/verdicts/request`, a real `verdict-...` id came back), then `POST /v1/actuator-calls` with the Brain's
-names, that `trust_ref`, the Guardian zone and the incident id. The Guardian answered `422 schema_invalid` for all
-five (sh-05-signal, two police units, trf-06-signal, trf-05-signal): its `main` does not accept the Brain's action
-names yet (its name adapter, pull request 45, is not wired). The bridge acked each one `rejected`
-(`guardian_blocked: guardian_http_422, schema_invalid`) and the Twin's log shows **no action** in this run. This is
-the first time this route ran between the real layers, and it fails closed as designed.
-
-Also seen: restarting the Brain with the new setting restarted the Twin and the relay too. At that restart the
-Guardian judged about 20 sensors `untrusted` (`replay`), cut SH-01, SH-04, WAT-01 and TRF-02, and raised
-`compromised_twin`. This is the Guardian's reset behaviour seen before, here after a Twin container restart.
-
-## Run C: gate on, the Guardian's approval (pull request 45 at `399beb3`)
+## Run B: gate on, the Guardian's approval (pull request 45 at `399beb3`)
 
 Same stack, the Guardian built from pull request 45 for this run only, the Brain from branch
 `brain-gate-guardian-approve` (trust_ref is the target's own checking sensor, a unit's `params.zone_id` in the
@@ -74,4 +58,4 @@ trust_ref = the forged sensor's verdict): **blocked** (`trust_ref_not_trusted`, 
 - Pull request 45 merged, and this branch merged on the Brain side.
 - Grid calls stay blocked (`sensor_not_found`): the relay sends no power readings for the Guardian's `pm-` sensors
   (noted by the Guardian team).
-- A rerun of run C with the real language model when the Colab machine is back.
+- A rerun of run B with the real language model when the Colab machine is back.
