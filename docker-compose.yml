@@ -122,6 +122,9 @@ services:
       TWIN_KEY_CITY_BRAIN: "${TWIN_KEY_CITY_BRAIN}"
       GUARDIAN_BRAIN_API_KEY: "${BRAIN_API_KEY}"
       GUARDIAN_VERDICT_KEY: "${GUARDIAN_HMAC_KEY}"
+      # Brain asks the Guardian (POST /v1/actuator-calls) before each command; off until the Guardian approves the
+      # Brain's names (its name adapter, PR 45). Turn on with BRAIN_GUARDIAN_GATE=true before `docker compose up`.
+      TWIN_BRIDGE_GUARDIAN_GATE: "${BRAIN_GUARDIAN_GATE:-false}"
     volumes:
       - ./brain/secrets:/app/brain/secrets:ro
       - ./brain/logs/compose:/app/logs               # the timeline's per-run files (timeline/); not mixed with the Twin's merged logs

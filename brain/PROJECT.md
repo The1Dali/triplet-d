@@ -45,6 +45,7 @@ other teams; keys go privately, never in a commit, PR or chat.
 | `GUARDIAN_URL` | guardian bridge | the real Guardian's address |
 | `GUARDIAN_BRAIN_API_KEY` | guardian bridge | the Guardian's `BRAIN_API_KEY` (or file `secrets/guardian-brain-api-key.txt`) |
 | `GUARDIAN_VERDICT_KEY` | guardian bridge | the Guardian's `GUARDIAN_HMAC_KEY`, to check its verdicts (or `secrets/keys/guardian-verdict.key`) |
+| `TWIN_BRIDGE_GUARDIAN_GATE` | twin bridge | `true`: ask the Guardian (`POST /v1/actuator-calls`) before each command; default off. In the root compose: `BRAIN_GUARDIAN_GATE=true` |
 
 Config files: `config/*.yaml`, one per module (broker, security, input, detection, llm, scoring, output,
 timeline, graph, twin-bridge, guardian-bridge).
@@ -81,6 +82,8 @@ mkdir -p logs twin/run-logs brain/run-logs brain/logs/compose guardian/logs guar
 (cd twin && python -m twin.make_env --relay)  # or --relay-only if twin/.env already exists
 (cd twin && python -m twin.compose_env)       # writes twin/compose.env (git-ignored, holds keys)
 docker compose --env-file twin/compose.env up --build
+# with the Guardian gate (every command asks the Guardian first; blocked until the Guardian accepts the Brain's names):
+BRAIN_GUARDIAN_GATE=true docker compose --env-file twin/compose.env up --build
 ```
 
 Real LLM: Ollama with `qwen2.5-coder:7b` (fallback `qwen2.5:3b`) on `127.0.0.1:11434`. If it runs on another
@@ -89,7 +92,7 @@ machine, forward it to that address and add `BRAIN_CONFIG_OVERLAY=config/overlay
 ### Test
 
 ```bash
-.venv/bin/python -m pytest -q                 # from brain/: 786 passed, 1 skipped (11 Dec 2026)
+.venv/bin/python -m pytest -q                 # from brain/: 809 passed, 1 skipped (11 Dec 2026)
 python scenarios/run.py --check               # from the repo root: the 15 scenario files are valid
 ```
 
