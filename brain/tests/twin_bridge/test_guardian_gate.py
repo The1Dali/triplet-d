@@ -22,9 +22,10 @@ from tests.twin_bridge.test_bridge import CFG, GKEY, KEY, FakeTwin, load
 
 
 class FakeGuardian:
-    def __init__(self, decision="approved", reasons=(), status=200, verdicts=None, down=False, reply=None):
+    def __init__(self, decision="approved", reasons=(), status=200, verdicts=None, down=False, reply=None, zones=None):
         self.decision, self.reasons, self.status, self.down = decision, list(reasons), status, down
         self.verdicts = verdicts if verdicts is not None else {}       # guardian sensor id -> status
+        self.zones = zones or {}                                       # guardian sensor id -> its zone
         self.reply = reply or {"status": "ok", "current_state": {}, "reverts_at": None}
         self.posts: list[tuple[str, dict]] = []
 
@@ -34,7 +35,8 @@ class FakeGuardian:
             raise GuardianUnreachable("ConnectError")
         if path == "/v1/verdicts/request":
             st = self.verdicts.get(body["sensor_id"], "trusted")
-            return 200, {"verdict_id": f"verdict-{body['sensor_id']}", "sensor_id": body["sensor_id"], "status": st}
+            out = {"verdict_id": f"verdict-{body['sensor_id']}", "sensor_id": body["sensor_id"], "status": st}
+            return 200, {**out, "zone_id": self.zones[body["sensor_id"]]} if body["sensor_id"] in self.zones else out
         if path == "/v1/actuator-calls":
             if self.status != 200:
                 return self.status, {"detail": [{"loc": ["body", "action"], "msg": "Input should be 'set_valve_state'"}]}
@@ -142,13 +144,21 @@ def test_no_guardian_connection_fails_closed(gated):
     assert twin.calls == [] and acks(bus)[-1]["result"] == "rejected"
 
 
-def test_trust_ref_prefers_a_trusted_sensor_behind_the_decision(gated):
-    """SH-05 cut (untrusted): the gate looks further and gives the Guardian the trusted neighbour's verdict."""
+def test_trust_ref_is_the_sensor_that_checks_the_target(gated):
+    """The Guardian accepts only the verdict of the target's own checking sensor: the gate asks for that one only,
+    whatever other sensors stood behind the decision."""
     bridge, bus, clock = gated
     g = FakeGuardian("approved", verdicts={"cam-sh-05": "untrusted"})
     send(bridge, clock, g, FakeTwin(), "trf-06-signal", "priority", trust_sensors=["sh-05-avg-speed", "trf-06-avg-speed"])
     asked = [b["sensor_id"] for p, b in g.posts if p == "/v1/verdicts/request"]
-    assert asked == ["cam-sh-05", "cam-trf-06"] and g.call()["trust_ref"] == "verdict-cam-trf-06"
+    assert asked == ["cam-trf-06"] and g.call()["trust_ref"] == "verdict-cam-trf-06"
+
+
+def test_a_valve_is_checked_by_its_flow_meter(gated):
+    bridge, bus, clock = gated
+    g = FakeGuardian("approved")
+    send(bridge, clock, g, FakeTwin(), "wat-01-valve", "close", trust_sensors=["wat-01-water-level"])
+    assert g.call()["trust_ref"] == "verdict-fm-wat-01"
 
 
 def test_with_no_trusted_sensor_the_guardian_still_decides(gated):
@@ -164,5 +174,13 @@ def test_a_unit_dispatch_names_the_incident_zone(gated):
     send(bridge, clock, g, FakeTwin(), "unit-police-01", "dispatch", {"zone_id": "north-hills"},
          incident_id="inc-0002", trust_sensors=["trf-02-avg-speed"])
     call = g.call()
-    assert call["zone_id"] == "zone-dip-1-4" and call["params"] == {"zone_id": "north-hills"}
+    assert call["zone_id"] == "zone-dip-1-4" and call["params"] == {"zone_id": "zone-dip-1-4"}   # Guardian's names
     assert call["trust_ref"] == "verdict-cam-trf-02" and call["incident_id"] == "inc-0002"
+
+
+def test_a_unit_prefers_a_trusted_sensor_in_its_destination_zone(gated):
+    bridge, bus, clock = gated
+    g = FakeGuardian("approved", zones={"cam-sh-05": "zone-03", "cam-trf-02": "zone-dip-1-4"})
+    send(bridge, clock, g, FakeTwin(), "unit-police-01", "dispatch", {"zone_id": "north-hills"},
+         incident_id="inc-0002", trust_sensors=["sh-05-avg-speed", "trf-02-avg-speed"])
+    assert g.call()["trust_ref"] == "verdict-cam-trf-02"

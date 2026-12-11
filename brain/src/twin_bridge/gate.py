@@ -9,9 +9,11 @@
 
 The command names stay the Brain's (`trf-06-signal`, `priority`): the Guardian's Twin-name adapter translates them
 (guardian/config/twin_names.yaml mirrors this bridge's `actuators`). `trust_ref` is a fresh verdict id: the bridge
-asks the Guardian for one (POST /v1/verdicts/request) on the sensors the Brain named behind the decision
-(`trust_sensors`, trusted ones first), then on the sensors of the target's own node. The Guardian judges it; the
-bridge never skips the call because a verdict looks bad.
+asks the Guardian for one (POST /v1/verdicts/request). For a signal, valve or grid it is the sensor the Guardian
+checks that target with (`check_sensors`: trf-06-signal -> cam-trf-06), nothing else: the Guardian refuses a verdict
+on another sensor. For a unit it is the sensors the Brain named behind the decision (`trust_sensors`), a trusted one
+in the destination zone first. The Guardian judges it; the bridge never skips the call because a verdict looks bad.
+Zones are the Guardian's names, also the unit's `params.zone_id` in the call (the command itself keeps the Brain's).
 
 The gate fails closed: the Guardian unreachable, a refused request (401, 422) or an answer that is not understood
 is `blocked`. Nothing here knows HTTP: the bridge gives an async `post(path, body) -> (status, body)`.
@@ -49,6 +51,8 @@ class GuardianGate:
         self.prefix = {name: p for p, names in (guardian_cfg.get("sensors") or {}).items() for name in names}
         # Brain zone -> the Guardian's zone (the relay's name)
         self.zone = {b: g for g, b in (guardian_cfg.get("zones") or {}).items()}
+        # actuator suffix (signal, valve, grid) -> prefix of the Guardian sensor that checks it at the same node
+        self.check = {str(k): str(v) for k, v in (cfg.get("check_sensors") or {}).items()}
 
     # --- names ----------------------------------------------------------------------------
 
@@ -75,6 +79,12 @@ class GuardianGate:
                     out.append(gid)
         return out
 
+    def check_sensor(self, city: CityMap, target: str) -> str | None:
+        """The Guardian sensor that checks an actuator (trf-06-signal -> cam-trf-06), or None (units, no prefix)."""
+        route = city.actuators.get(target)
+        prefix = self.check.get(target.rsplit("-", 1)[-1]) if route else None
+        return f"{prefix}-{route.node_id.lower()}" if route and prefix else None
+
     def target_zone(self, city: CityMap, cmd: dict[str, Any]) -> str | None:
         target = cmd.get("target_id")
         if target in city.actuators:
@@ -86,7 +96,14 @@ class GuardianGate:
     # --- the two calls --------------------------------------------------------------------
 
     async def trust_ref(self, post: Post, city: CityMap, cmd: dict[str, Any]) -> str | None:
-        """The first trusted verdict id among the candidates; else the first verdict id at all; else None."""
+        """The checking sensor's verdict id; else the first trusted one among the candidates (in the target's zone
+        first); else the first verdict id at all; else None."""
+        own = self.check_sensor(city, str(cmd.get("target_id")))
+        if own:
+            status, body = await post("/v1/verdicts/request", {"sensor_id": own})
+            ok = status == 200 and isinstance(body, dict) and body.get("verdict_id")
+            return str(body["verdict_id"]) if ok else None
+        zone = self.target_zone(city, cmd)
         candidates: list[str] = []
         for sid in cmd.get("trust_sensors") or []:
             gid = self.guardian_sensor(city, str(sid))
@@ -96,21 +113,28 @@ class GuardianGate:
             if gid not in candidates:
                 candidates.append(gid)
         first: str | None = None
+        trusted: str | None = None
         for gid in candidates[: self.max_lookups]:
             status, body = await post("/v1/verdicts/request", {"sensor_id": gid})
             if status != 200 or not isinstance(body, dict) or not body.get("verdict_id"):
                 continue
             if body.get("status") == "trusted":
-                return str(body["verdict_id"])
+                if not zone or body.get("zone_id") in (None, zone):
+                    return str(body["verdict_id"])
+                trusted = trusted or str(body["verdict_id"])
             first = first or str(body["verdict_id"])
-        return first
+        return trusted or first
 
     def call(self, city: CityMap, cmd: dict[str, Any], trust_ref: str | None) -> dict[str, Any]:
         target, action = str(cmd.get("target_id")), str(cmd.get("action"))
         incident = cmd.get("incident_id")
+        zone = self.target_zone(city, cmd)
+        params = dict(cmd.get("parameters") or {})
+        if "zone_id" in params and target not in city.actuators:      # a unit: the destination in the Guardian's name
+            params["zone_id"] = zone or params["zone_id"]
         body: dict[str, Any] = {
             "call_id": str(cmd["id"]), "actuator_id": target, "action": action,
-            "params": dict(cmd.get("parameters") or {}), "zone_id": self.target_zone(city, cmd),
+            "params": params, "zone_id": zone,
             "requesting_layer": "brain", "trust_ref": trust_ref,
             "justification": f"{action} {target}" + (f" for {incident}" if incident else ""),
             "incident_id": incident,

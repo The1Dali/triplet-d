@@ -1,4 +1,4 @@
-# Guardian gate and the real language model, all three real layers, 11 December 2026 (evening)
+# Guardian gate, all three real layers, 11 December 2026 (evening)
 
 Root `docker-compose.yml` from `main` at `628405e` (includes the Guardian's jam fix, pull request 40), the Brain from
 branch `brain-guardian-gate`, and the **real language model** (`qwen2.5-coder:7b` on a Colab T4, reached over
@@ -14,6 +14,8 @@ passwords are in these files (checked against every secret value).
 | `a2-fake-reading-gate-off` | off | forged WAT-01 = 180 cm | **caught by the Guardian, cut; the Brain did nothing** |
 | `b1-jam-gate-on` | **on** | real jam | **every command asked the Guardian first; all 5 refused; nothing reached the Twin** |
 | `b2-fake-reading-gate-on` | on | forged WAT-01 | no incident, no command |
+| `c1-jam-guardian-approves` | **on**, Guardian from PR 45 (`399beb3`) | real jam | **all 4 commands approved by the Guardian, carried out by the Twin, 3 effects confirmed** |
+| `c2-fake-reading-and-blocked-call` | on, PR 45 | forged WAT-01, then a dispatch backed by it | **cut; the dispatch is blocked, nothing reaches the Twin** |
 
 ## Run A: gate off (the Brain sends commands as before)
 
@@ -48,9 +50,28 @@ Also seen: restarting the Brain with the new setting restarted the Twin and the 
 Guardian judged about 20 sensors `untrusted` (`replay`), cut SH-01, SH-04, WAT-01 and TRF-02, and raised
 `compromised_twin`. This is the Guardian's reset behaviour seen before, here after a Twin container restart.
 
-## What is still missing for full integration
+## Run C: gate on, the Guardian's approval (pull request 45 at `399beb3`)
 
-On the Guardian's side (its team's code): accept the Brain's action names through its adapter (pull request 45),
-list the real Twin's actuators, map the dispatch of units, and answer `approved` (the Brain carries the command
-out; the Twin lets only the Brain and the relay call `actuate`). With that, run B should show approved commands for
-the trusted neighbours and a blocked one for a cut sensor.
+Same stack, the Guardian built from pull request 45 for this run only, the Brain from branch
+`brain-gate-guardian-approve` (trust_ref is the target's own checking sensor, a unit's `params.zone_id` in the
+Guardian's name). The language model was the mock one: the Colab machine was offline (no Tailscale ping).
+
+| Command | Guardian (`POST /v1/actuator-calls`) | trust_ref sensor, zone | Twin | Effect |
+|---|---|---|---|---|
+| `sh-05-signal` priority | **approved** | cam-sh-05, zone-03 | `set_signal_plan` SH-05 committed | 7.3 -> 10.4 km/h |
+| `unit-police-01` dispatch north-hills | **approved** | trusted camera in zone-dip-1-4 | `dispatch` EMG-05 committed | not measured |
+| `trf-06-signal` priority | **approved** | cam-trf-06, zone-dip-2-3 | `set_signal_plan` TRF-06 committed | 25.3 -> 28.6 km/h |
+| `trf-05-signal` priority | **approved** | cam-trf-05, zone-08 | `set_signal_plan` TRF-05 committed | 35.4 -> 38.7 km/h |
+
+The Guardian approved each one without forwarding it (its audit: `decision approved set_signal ...`); the Brain
+then carried it out. Forged reading: `wl-wat-01` untrusted (0.2) and cut, the Brain did nothing. Then the call the
+Brain would have made had it believed that flood was sent to the Guardian as the Brain (fire truck to zone-dip-1-2,
+trust_ref = the forged sensor's verdict): **blocked** (`trust_ref_not_trusted`, `trust_ref_expired`,
+`sensor_isolated`), and the Twin's log shows no action.
+
+## What is still missing
+
+- Pull request 45 merged, and this branch merged on the Brain side.
+- Grid calls stay blocked (`sensor_not_found`): the relay sends no power readings for the Guardian's `pm-` sensors
+  (noted by the Guardian team).
+- A rerun of run C with the real language model when the Colab machine is back.
