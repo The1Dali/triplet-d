@@ -12,7 +12,7 @@ Everything on this page carries one of four evidence tags, so you can tell a res
 
 | Layer | Team | Code owner | Folder | What it does | How it talks |
 |---|---|---|---|---|---|
-| **Twin** | Trinity | [@The1Dali](https://github.com/The1Dali) | [`twin/`](twin/) | The city itself: 38 nodes in 6 zones. Sensors send readings, actuators (traffic signals, valves) change the city, and every command passes a signed-token gate. A separate live dashboard shows the run. | MCP over HTTP (port 8000), MQTT out to the Brain, optional relay out to the Guardian |
+| **Twin** | Trinity | [@The1Dali](https://github.com/The1Dali) | [`twin/`](twin/) | The city itself: 38 nodes in 6 zones. Sensors send readings, actuators (traffic signals, valves) take commands, and every actuator command passes a token gate (signed mode is optional). A separate live dashboard shows the run. | MCP over HTTP (port 8000), MQTT out to the Brain, optional relay out to the Guardian |
 | **City Brain** | The Architects | [@housseinelyatim-exe](https://github.com/housseinelyatim-exe) | [`brain/`](brain/) | Turns readings into incidents and decisions, then sends commands back to the city. | MQTT over TLS (port 8883), MCP client toward the Twin |
 | **Guardian** | black box | [@Adam-BH](https://github.com/Adam-BH) | [`guardian/`](guardian/) | Answers "is this data telling the truth?" with a signed verdict, checks the Brain's actuator calls, and contains suspicious sensors. | REST and WebSocket (port 8100) |
 
@@ -39,12 +39,14 @@ flowchart LR
   L -->|"MQTT, signed envelopes"| BUS
   B -->|"MQTT"| BUS
   BUS --- M
-  R -.->|"POST /v1/readings"| G
-  M -.->|"verdicts, actuator calls"| G
-  G -.->|"POST /tools/action, or MCP"| T
+  R -->|"POST /v1/readings"| G
+  G -->|"verdicts, WebSocket"| M
+  G -->|"POST /tools/action"| R
+  R -->|"MCP: cut and release"| T
+  M -.->|"actuator calls"| G
 ```
 
-A solid line has run, with logs written by the team that ran it (`brain/docs/test-runs/2026-12-07/`). A dashed line is an interface that exists in an Interface Card and has not been run against the other team's real code. Protocols, authentication and the open points behind each line are in [INTEGRATION.md](INTEGRATION.md).
+A solid line has run between the real layers, with a saved log. The dashed line (the Brain asking the Guardian before it acts) has not. A line that has run is not a line that always gives the right answer: see [What has run](#what-has-run-and-where-the-proof-sits). Details are in [INTEGRATION.md](INTEGRATION.md).
 
 ---
 
@@ -81,15 +83,17 @@ Four tags, used everywhere in this repository:
 | **Stand-in only** | It ran against a small fake (a stand-in) of the other layer. Every event a stand-in produces carries `stand_in: true`. |
 | **On paper** | The interface is written down. Nobody has run it. |
 
-State of 8 December 2026, one row per interaction a jury would ask about:
+State of 10 December 2026, one row per interaction. Row names refer to [TESTBOOK.md](TESTBOOK.md).
 
-| Interaction | Tag | Evidence and what is missing |
+| Interaction | Tag | What it shows, and what it does not |
 |---|---|---|
-| Twin to Brain (readings out, commands back) | Logged by that team | The Brain team ran its bridge against the real Twin with its own Guardian stand-in. Logs in [`brain/docs/test-runs/2026-12-07/`](brain/docs/test-runs/2026-12-07/). The Twin ran with unsigned tokens, because the Brain's bridge sends an unsigned stand-in token. |
-| Twin to Guardian (readings in, verdict out) | Stand-in only | The Twin's relay is built from the Guardian's Interface Card and ran against a stand-in of the Guardian's reading door. It has never run against the real Guardian. |
-| Brain to Guardian (decisions checked) | On paper | The Brain's Guardian stand-in speaks MQTT. The Guardian's Interface Card speaks REST and WebSocket. Which one the joint run uses is an open point. |
-| Guardian to Twin (approved command, then the Twin's gate) | On paper | The Guardian's client expects `POST /tools/{action}` on the Twin. The Twin exposes MCP tools. Open point between the Guardian and Twin teams. |
-| All three real | Not run | No log exists. We do not draw it as working. |
+| Twin to Brain | Logged by that team | The Brain team ran its bridge against the real Twin ([`brain/docs/test-runs/`](brain/docs/test-runs/)). The Twin runs with unsigned tokens for this. |
+| Twin to Guardian, and orders back | Logged here | Readings go in and cut orders come back through the Twin's relay (row `compose-guardian-containment`). |
+| Brain to Guardian | Logged here, partly | The Brain receives the real Guardian's verdicts. Its permission request before an action has not run between the real layers. |
+| All three real, fake water level | Logged here | The Guardian rejects the value, the sensor is cut, the Brain sends no command (row `compose-fake-reading`). The Brain recorded no incident or decision. |
+| All three real, real traffic jam | Logged here, **wrong result** | The Guardian rejects a real jam as faked data, so the Brain does not act (row `compose-real-jam`). |
+
+The Brain used a mock language model in these runs.
 
 ### What the Twin's own logs show
 
@@ -112,12 +116,10 @@ The chain the three layers are meant to hold together, and how much of it has ru
 
 | Step | What should happen | Where it stands |
 |---|---|---|
-| 1 | The Twin shows water sensor `WAT-01` at 180.0, a value no real sensor produced. | **Logged here**, Twin alone (fake reading above). |
-| 2 | The reading reaches the Guardian, which returns a verdict. | **Logged here**, with the real Guardian: `wl-wat-01` came back `untrusted` with score 0.0 and was isolated (`logs/real-guardian-fake-reading-guardian-audit.jsonl`). The Guardian's order to the Twin failed with a 404, so the Twin was not told. |
-| 3 | The Brain sees that the Guardian does not trust the reading, chooses no action, writes down why and raises an escalation. | **Not run** with a real Guardian. |
-| 4 | The Twin receives no actuator command and its state does not change. | **Not run** as a whole chain. The Twin's gate on its own is shown by the two token logs. |
-
-The Test Book adds rows for this chain as soon as a log exists for it, and never before.
+| 1 | The Twin shows water sensor `WAT-01` at 180.0, a value no real sensor produced. | **Logged here** (`compose-fake-reading`). |
+| 2 | The reading reaches the real Guardian, which returns a verdict. | **Logged here**: untrusted, and `WAT-01` is cut through the relay. |
+| 3 | The Brain sees that the Guardian does not trust the reading, chooses no action and says why. | **Partly**: it received the verdict and marked the sensor quarantined. It wrote no decision or escalation. |
+| 4 | The Twin receives no actuator command and its state does not change. | **Logged here**: no actuator command. The only change is the cut sensor. |
 
 ---
 
@@ -134,7 +136,7 @@ Anything that changes the city (a traffic signal, a valve) goes through one tool
 
 | Layer | What stops a lie or a forged command | Shown by |
 |---|---|---|
-| Twin | One secret key per caller (Brain, Guardian, scenario runner, relay). Signed permission tokens on every actuator command. HMAC-signed envelopes on what the relay sends to the Guardian. | Token logs above. Key and token rules in [`twin/INTERFACE.md`](twin/INTERFACE.md). |
+| Twin | One secret key per caller (Brain, Guardian, scenario runner, relay). A permission token on every actuator command, signature checked in signed mode. HMAC-signed envelopes on what the relay sends to the Guardian. | Token logs above. Key and token rules in [`twin/INTERFACE.md`](twin/INTERFACE.md). |
 | City Brain | Broker reachable over TLS only, one broker account per participant, an HMAC on every message. | [`brain/INTERFACE.md`](brain/INTERFACE.md), run logs of 7 December. |
 | Guardian | Signed verdicts, an API key on its REST side, containment of suspicious sensors. | [`guardian/INTERFACE.md`](guardian/INTERFACE.md). |
 
@@ -144,7 +146,9 @@ Anything that changes the city (a traffic signal, a valve) goes through one tool
 
 ## Start
 
-**No single command starts the three layers yet.** Each layer has its own first-time setup: the Twin writes its keys with `python -m twin.make_env`, the Brain creates certificates, keys and broker accounts with `tools/setup.py`, and the Guardian reads its keys from a `.env` file. [`docker-compose.yml`](docker-compose.yml) is a placeholder until the three setups agree. Each layer starts alone, with stand-ins for the other two. The commands below come from each layer's own README.
+**All three layers:** [`docker-compose.yml`](docker-compose.yml) starts the broker, Twin, Guardian, relay and Brain. It needs a first-time setup, listed at the top of that file, and has been run on Linux only.
+
+**One layer alone**, with stand-ins for the others. The commands below come from each layer's own README.
 
 **Twin** (Python 3.12, its own terminal):
 
@@ -195,7 +199,7 @@ Never print a key. The Twin must run unsigned for this combination (see the toke
 |---|---|---|
 | Twin | 8000 | MCP tools over HTTP |
 | Twin | 8080 | dashboard, started separately |
-| Twin | 8101 | health page of the optional relay |
+| Twin | 8101 | the relay: health page and command door |
 | Brain | 8883 | MQTT broker, TLS only |
 | Brain | 8090 | live timeline |
 | Brain | 8095 | graph context API |
@@ -222,7 +226,7 @@ Port 8101 appears twice (the Twin's relay and the Guardian's Twin stand-in). The
 ├── README.md             this page
 ├── INTEGRATION.md        diagram, protocols, open points, one scenario end to end
 ├── TESTBOOK.md           scenarios, expected outputs, log names
-├── docker-compose.yml    placeholder
+├── docker-compose.yml    starts the three layers
 ├── .github/CODEOWNERS    one owner per team folder
 ├── scenarios/            trigger scripts, one per scenario
 ├── logs/                 one log per scenario run
@@ -235,12 +239,13 @@ Each team commits only inside its own folder, and CODEOWNERS enforces it. The ro
 
 ## Gaps we state up front
 
-1. No single command starts the city (see Start).
-2. No run exists with all three layers real, nor with Twin plus Guardian, nor with Brain plus Guardian.
-3. The Twin's relay forwards cameras, water level and flow only, and sends emergency calls as rates. It has never run against the real Guardian.
-4. The same sensor has three names across the layers until the three teams settle on one naming.
-5. The Twin ships unsigned by default. The signed mode has run live twice, with a stand-in Guardian.
-6. The permission token format is the Twin layer's own design, not part of the challenge text.
+1. The Guardian rejects a real traffic jam as faked data.
+2. In our three-layer runs the Brain recorded no incident, decision or action, and used a mock language model.
+3. Water sensors can be cut right after a scenario reset.
+4. The Twin's timeline did not show the real Guardian's verdicts, and the saved run log holds no Brain events.
+5. The relay forwards cameras, water level and flow only.
+6. The Twin ships unsigned by default, and the Brain needs it that way. The token format is the Twin layer's own design, not part of the challenge text.
+7. Starting the city takes several setup steps, on Linux.
 
 Each layer's own list of limits is in its Interface Card and in the report.
 
